@@ -2,9 +2,11 @@ pub mod entry;
 pub mod eval;
 pub mod funcs;
 pub mod number;
+pub mod stats;
 
 use eval::{Bin, DIV_ZERO, INVALID};
 use number::Num;
+use stats::Stats;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Base {
@@ -134,6 +136,8 @@ pub struct Calculator {
     cur: Num,
     /// The memory register, shared by both modes and untouched by C.
     memory: Num,
+    /// The statistics data set, present from Sta until the session ends.
+    stats: Option<Stats>,
     vals: Vec<Num>,
     ops: Vec<Sym>,
     /// The last operator and its right operand, which `=` repeats.
@@ -159,6 +163,7 @@ impl Calculator {
             entry: None,
             cur: Num::ZERO,
             memory: Num::ZERO,
+            stats: None,
             vals: Vec::new(),
             ops: Vec::new(),
             last: None,
@@ -186,8 +191,20 @@ impl Calculator {
             | Key::Hyp
             | Key::SetAngle(_) => dec,
             Key::SetBase(_) => self.mode == Mode::Scientific,
+            Key::Sta => dec && self.mode == Mode::Scientific,
+            Key::Ave | Key::Sum | Key::S | Key::Dat => dec && self.stats.is_some(),
             _ => true,
         }
+    }
+
+    /// The values entered with Dat, for the statistics panel.
+    pub fn stats_data(&self) -> &[f64] {
+        self.stats.as_ref().map_or(&[], Stats::data)
+    }
+
+    /// Closes the statistics session and forgets its data.
+    pub fn end_stats(&mut self) {
+        self.stats = None;
     }
 
     pub fn set_grouping(&mut self, on: bool) {
@@ -250,6 +267,34 @@ impl Calculator {
             Key::Or => self.binary(Bin::Or),
             Key::Xor => self.binary(Bin::Xor),
             Key::Lsh => self.binary(Bin::Lsh),
+            Key::Sta => {
+                self.stats.get_or_insert_with(Stats::default);
+            }
+            Key::Dat => {
+                if let Some(stats) = &mut self.stats {
+                    stats.add(self.cur.f);
+                }
+                self.settle();
+            }
+            Key::Ave | Key::Sum | Key::S => {
+                let Some(stats) = &self.stats else { return };
+                let result = match (key, self.inv) {
+                    (Key::Ave, false) => stats.mean(),
+                    (Key::Ave, true) => stats.mean_sq(),
+                    (Key::Sum, false) => Some(stats.sum()),
+                    (Key::Sum, true) => Some(stats.sum_sq()),
+                    (_, false) => stats.std_sample(),
+                    (_, true) => stats.std_pop(),
+                };
+                match result {
+                    Some(v) => {
+                        self.cur = Num::from_f(v);
+                        self.settle();
+                        self.reset_modifiers();
+                    }
+                    None => self.fail(INVALID),
+                }
+            }
             Key::Mc => self.memory = Num::ZERO,
             Key::Ms => {
                 self.memory = self.cur;
@@ -310,6 +355,7 @@ impl Calculator {
             Key::SetMode(mode) => {
                 if mode == Mode::Standard {
                     self.set_base(Base::Dec);
+                    self.end_stats();
                 }
                 self.mode = mode;
                 if !self.ops.is_empty() {
@@ -514,7 +560,7 @@ impl Calculator {
             base: self.base,
             angle: self.angle,
             mode: self.mode,
-            sta: false,
+            sta: self.stats.is_some(),
         }
     }
 }
@@ -988,5 +1034,84 @@ mod tests {
     fn memory_follows_the_base() {
         assert_eq!(hex(&[f(), f(), Ms, C, Mr]).text, "FF");
         assert_eq!(sci(&[Digit(3), Point, Digit(7), Ms, SetBase(Base::Hex), Mr]).text, "3");
+    }
+
+    fn stats(keys: &[Key]) -> View {
+        sci(&[&[Sta][..], keys].concat())
+    }
+
+    #[test]
+    fn statistics_keys_wait_for_sta() {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        for k in [Ave, Sum, S, Dat] {
+            assert!(!c.enabled(k), "{k:?}");
+        }
+        assert!(!c.view().sta);
+        c.press(Sta);
+        for k in [Ave, Sum, S, Dat] {
+            assert!(c.enabled(k), "{k:?}");
+        }
+        assert!(c.view().sta);
+    }
+
+    #[test]
+    fn average_sum_and_sample_deviation() {
+        let data = [Digit(2), Dat, Digit(4), Dat, Digit(6), Dat];
+        assert_eq!(stats(&[&data[..], &[Ave]].concat()).text, "4");
+        assert_eq!(stats(&[&data[..], &[Sum]].concat()).text, "12");
+        assert_eq!(stats(&[&data[..], &[S]].concat()).text, "2");
+    }
+
+    #[test]
+    fn inverse_gives_the_square_forms_and_population_deviation() {
+        let data = [Digit(2), Dat, Digit(4), Dat, Digit(6), Dat];
+        assert_eq!(stats(&[&data[..], &[Inv, Ave]].concat()).text, "18.6666666666667");
+        assert_eq!(stats(&[&data[..], &[Inv, Sum]].concat()).text, "56");
+        assert_eq!(stats(&[&data[..], &[Inv, S]].concat()).text, "1.63299316185545");
+    }
+
+    #[test]
+    fn sta_again_and_clear_keep_the_data() {
+        let keys = [Digit(2), Dat, Sta, C, Ave];
+        assert_eq!(stats(&keys).text, "2");
+    }
+
+    #[test]
+    fn deviation_of_one_value_is_invalid() {
+        assert_eq!(stats(&[Digit(5), Dat, S]).error, Some("Invalid input for function"));
+        assert_eq!(stats(&[Ave]).error, Some("Invalid input for function"));
+        assert_eq!(stats(&[Sum]).text, "0");
+    }
+
+    #[test]
+    fn the_data_can_be_read_and_the_session_ended() {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        c.press(Sta);
+        for k in [Digit(2), Dat, Digit(4), Dat] {
+            c.press(k);
+        }
+        assert_eq!(c.stats_data(), [2.0, 4.0]);
+        c.end_stats();
+        assert!(!c.view().sta && c.stats_data().is_empty() && !c.enabled(Ave));
+    }
+
+    #[test]
+    fn leaving_scientific_ends_the_session() {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        c.press(Sta);
+        c.press(SetMode(Mode::Standard));
+        assert!(!c.view().sta);
+    }
+
+    #[test]
+    fn statistics_are_decimal_only() {
+        assert!(!hex(&[]).sta);
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        c.press(SetBase(Base::Hex));
+        assert!(!c.enabled(Sta));
     }
 }
