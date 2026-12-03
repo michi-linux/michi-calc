@@ -9,6 +9,11 @@ Carbonfox by default.
 It is made for [Michi Linux](https://github.com/michi-linux). Linux is the target; Windows and macOS may follow, and
 nothing in the calculation engine depends on the platform.
 
+<p align="center">
+  <img src="docs/screenshots/standard.png" alt="Standard mode" width="260">
+  <img src="docs/screenshots/scientific.png" alt="Scientific mode" width="520">
+</p>
+
 ## Features
 
 - Standard has the XP key set: memory (MC, MR, MS, M+), `%`, square root and `1/x`. Operations chain left to right,
