@@ -9,9 +9,9 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use gpui::{
-    AnyElement, AppContext, ClipboardItem, Context, FocusHandle, FontWeight, Hsla, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Pixels, Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div,
-    px, size, svg,
+    AnyElement, AppContext, ClipboardItem, Context, Decorations, FocusHandle, FontWeight, Hsla, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Render, SharedString, Size,
+    StatefulInteractiveElement, Styled, Window, WindowControlArea, div, px, size, svg,
 };
 
 pub use assets::Assets;
@@ -60,6 +60,7 @@ impl Calc {
                         cx.notify();
                     }
                 }
+                "q" | "w" => window.remove_window(),
                 other => {
                     if let Some(key) = keyboard::key_for(other, None, true) {
                         self.press(key, window, cx);
@@ -122,6 +123,49 @@ impl Calc {
                 )
                 .into_any_element(),
         )
+    }
+
+    /// The top row: the mode toggle, and when the compositor leaves the window without a title bar, a drag area
+    /// and a close button to stand in for it.
+    fn top_bar(&self, view: &View, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let p = &self.palette;
+        let own_bar = matches!(window.window_decorations(), Decorations::Client { .. });
+        let mut bar = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.))
+            .child(self.mode_toggle(view, cx));
+        if own_bar {
+            bar = bar
+                .child(
+                    div()
+                        .id("drag-area")
+                        .h(px(32.))
+                        .flex_1()
+                        .window_control_area(WindowControlArea::Drag)
+                        .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
+                )
+                .child(
+                    div()
+                        .id("close")
+                        .size(px(32.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(10.))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(p.color("card_hover")))
+                        .child(
+                            svg()
+                                .path(assets::CLOSE)
+                                .size(px(20.))
+                                .text_color(p.color("text_secondary")),
+                        )
+                        .on_click(|_, window, _| window.remove_window()),
+                );
+        }
+        bar.into_any_element()
     }
 
     /// One toggle that shows the icon of the mode it switches to, as its tooltip says.
@@ -269,7 +313,7 @@ impl Render for Tip {
 }
 
 impl Render for Calc {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = self.calc.view();
         let p = &self.palette;
         div()
@@ -284,7 +328,7 @@ impl Render for Calc {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .children(self.warning_bar(cx))
-            .child(self.mode_toggle(&view, cx))
+            .child(self.top_bar(&view, window, cx))
             .child(self.display(&view))
             .children(self.stats_bar(&view, cx))
             .child(self.keypad(&view, cx))
