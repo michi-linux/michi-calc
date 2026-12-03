@@ -109,8 +109,7 @@ The built-in theme is in [`src/themes/michi-carbonfox.toml`](src/themes/michi-ca
 
 ## Status
 
-Early. The calculation engine has unit tests; the interface is checked by running it. The design and the plan it was
-built from are in [`docs/superpowers`](docs/superpowers).
+Early. The calculation engine has unit tests; the interface is checked by running it.
 
 ## License
 
