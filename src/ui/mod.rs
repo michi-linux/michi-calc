@@ -136,7 +136,7 @@ impl Calc {
             .child(
                 div()
                     .id("mode-toggle")
-                    .size(px(40.))
+                    .size(px(32.))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -146,7 +146,7 @@ impl Calc {
                     .border_color(p.color("hairline"))
                     .cursor_pointer()
                     .hover(|s| s.bg(p.color("card_hover")))
-                    .child(svg().path(icon).size(px(26.)).text_color(p.color("accent")))
+                    .child(svg().path(icon).size(px(20.)).text_color(p.color("accent")))
                     .on_click(cx.listener(move |this, _, window, cx| this.press(Key::SetMode(other), window, cx))),
             )
             .into_any_element()
