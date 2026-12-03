@@ -15,7 +15,7 @@ fn main() {
 
     gpui_platform::application().run(move |cx: &mut App| {
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(380.), px(560.)), cx))),
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, ui::window_size(config.mode), cx))),
             window_min_size: Some(size(px(340.), px(500.))),
             titlebar: Some(TitlebarOptions { title: Some("Calculator".into()), ..Default::default() }),
             app_id: Some("michi-calc".into()),

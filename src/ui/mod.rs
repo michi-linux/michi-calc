@@ -1,14 +1,15 @@
 //! The window: a display, a mode selector and a keypad, all drawn from the theme's tokens.
 
 mod keypad;
+mod scientific;
 
 use std::process::Command;
 use std::sync::OnceLock;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Render, SharedString,
+    Size, StatefulInteractiveElement, Styled, Window, div, px, size,
 };
 
 use crate::config::Config;
@@ -31,8 +32,12 @@ impl Calc {
         Calc { calc, palette, warning }
     }
 
-    fn press(&mut self, key: Key, cx: &mut Context<Self>) {
+    /// Presses `key`; switching mode also resizes the window to fit the other keypad.
+    fn press(&mut self, key: Key, window: &mut Window, cx: &mut Context<Self>) {
         self.calc.press(key);
+        if let Key::SetMode(mode) = key {
+            window.resize(window_size(mode));
+        }
         cx.notify();
     }
 
@@ -72,41 +77,11 @@ impl Calc {
     }
 
     fn mode_selector(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
-        let p = &self.palette;
-        let segment = |label: &'static str, mode: Mode| {
-            let on = view.mode == mode;
-            div()
-                .id(label)
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .py(px(6.))
-                .rounded(px(7.))
-                .cursor_pointer()
-                .text_size(px(13.))
-                .map(|d| {
-                    if on {
-                        d.bg(p.color("accent")).text_color(p.color("on_accent")).font_weight(FontWeight::SEMIBOLD)
-                    } else {
-                        d.text_color(p.color("text_secondary")).hover(|s| s.bg(p.color("card_hover")))
-                    }
-                })
-                .child(label)
-                .on_click(cx.listener(move |this, _, _, cx| this.press(Key::SetMode(mode), cx)))
-        };
-        div()
-            .flex()
-            .flex_row()
-            .gap(px(4.))
-            .p(px(4.))
-            .rounded(px(10.))
-            .bg(p.color("panel"))
-            .border_1()
-            .border_color(p.color("hairline"))
-            .child(segment("Standard", Mode::Standard))
-            .child(segment("Scientific", Mode::Scientific))
-            .into_any_element()
+        let items = [
+            ("Standard", Key::SetMode(Mode::Standard), view.mode == Mode::Standard),
+            ("Scientific", Key::SetMode(Mode::Scientific), view.mode == Mode::Scientific),
+        ];
+        self.segmented(&items, cx)
     }
 
     fn display(&self, view: &View) -> AnyElement {
@@ -139,6 +114,10 @@ impl Calc {
                     .text_size(px(12.))
                     .text_color(p.color("text_secondary"))
                     .child(div().w(px(18.)).text_color(p.color("accent")).child(if view.memory { "M" } else { "" }))
+                    .child(div().w(px(30.)).text_color(p.color("accent")).child(match view.open_parens {
+                        0 => String::new(),
+                        n => format!("(={n}"),
+                    }))
                     .child(div().flex_1().flex().justify_end().overflow_hidden().child(view.expr.clone())),
             )
             .child(
@@ -173,7 +152,16 @@ impl Render for Calc {
             .children(self.warning_bar(cx))
             .child(self.mode_selector(&view, cx))
             .child(self.display(&view))
-            .child(self.keypad(cx))
+            .children(self.stats_bar(&view, cx))
+            .child(self.keypad(&view, cx))
+    }
+}
+
+/// The window that fits each mode's keypad.
+pub fn window_size(mode: Mode) -> Size<Pixels> {
+    match mode {
+        Mode::Standard => size(px(380.), px(560.)),
+        Mode::Scientific => size(px(800.), px(640.)),
     }
 }
 

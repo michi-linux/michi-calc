@@ -1,16 +1,16 @@
 //! The keys: what each one is called, what it presses and how it looks.
 
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, div, px,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, div, px,
 };
 
 use super::Calc;
-use crate::engine::{Func, Key};
+use crate::engine::{Func, Key, Mode, View};
 
 /// How a key is drawn.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub(super) enum Kind {
     Number,
     Operator,
     Primary,
@@ -19,7 +19,9 @@ pub enum Kind {
     Clear,
 }
 
-type Row = &'static [(&'static str, Key, Kind)];
+/// A key: its label, what it presses and how it looks.
+pub(super) type Def = (&'static str, Key, Kind);
+type Row = &'static [Def];
 
 use Key::*;
 use Kind::*;
@@ -34,23 +36,25 @@ const STANDARD: [Row; 4] = [
 ];
 
 impl Calc {
-    pub(super) fn keypad(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn keypad(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
+        match view.mode {
+            Mode::Standard => self.standard(cx),
+            Mode::Scientific => self.scientific(view, cx),
+        }
+    }
+
+    fn standard(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut pad = div().flex().flex_col().gap(px(6.)).flex_1();
-        pad = pad.child(self.key_row(MEMORY, 34., cx)).child(self.key_row(CLEAR, 40., cx));
+        pad = pad.child(self.key_row(MEMORY, cx).h(px(34.))).child(self.key_row(CLEAR, cx).h(px(40.)));
         for row in STANDARD {
-            pad = pad.child(self.key_row(row, 54., cx));
+            pad = pad.child(self.key_row(row, cx).h(px(54.)));
         }
         pad.into_any_element()
     }
 
-    fn key_row(&self, row: Row, height: f32, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .flex_row()
-            .gap(px(6.))
-            .h(px(height))
-            .children(row.iter().map(|&(label, key, kind)| self.key(label, key, kind, cx)))
-            .into_any_element()
+    /// The keys side by side, sharing the width; the caller sets the height.
+    pub(super) fn key_row(&self, row: &[Def], cx: &mut Context<Self>) -> Div {
+        div().flex().flex_row().gap(px(6.)).children(row.iter().map(|&(label, key, kind)| self.key(label, key, kind, cx)))
     }
 
     fn key(&self, label: &'static str, key: Key, kind: Kind, cx: &mut Context<Self>) -> AnyElement {
@@ -79,7 +83,7 @@ impl Calc {
         base.cursor_pointer()
             .hover(|s| s.bg(p.color("card_hover")))
             .active(|s| s.bg(p.color("hairline")))
-            .on_click(cx.listener(move |this, _, _, cx| this.press(key, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| this.press(key, window, cx)))
             .into_any_element()
     }
 }
