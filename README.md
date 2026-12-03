@@ -11,15 +11,15 @@ nothing in the calculation engine depends on the platform.
 
 ## Features
 
-- **Standard:** the XP key set, with memory (MC, MR, MS, M+), `%`, square root and `1/x`. Operations chain left to
-  right, as they did in XP, and `=` repeats the last operation.
-- **Scientific:** XP's grid of keys.
+- Standard has the XP key set: memory (MC, MR, MS, M+), `%`, square root and `1/x`. Operations chain left to right,
+  as they did in XP, and `=` repeats the last operation.
+- Scientific has XP's grid of keys:
   - Operator precedence and parentheses.
   - Trigonometry in degrees, radians or grads, with Inv (inverse) and Hyp (hyperbolic).
   - `ln`, `log`, `x^y`, `x²`, `x³`, `n!`, `π`, `Exp`, `F-E`, `dms` and `Int`.
   - Hex, Dec, Oct and Bin with `Mod`, `And`, `Or`, `Xor`, `Lsh` and `Not`, on 64-bit integers.
   - Statistics: `Sta`, `Dat`, `Ave`, `Sum` and `s`, with the Inv forms.
-- A visible Standard/Scientific selector instead of a menu bar.
+- One icon button switches between Standard and Scientific; there is no menu bar.
 - Copy and paste with `Ctrl+C` and `Ctrl+V`, and the whole calculator from the keyboard.
 - Themes in TOML files, in the same format as [sysnyan](https://github.com/michi-linux/sysnyan).
 
@@ -28,8 +28,8 @@ arithmetic, which XP had.
 
 ## Build and run
 
-You need Rust with let-chains in edition 2024 (1.88 or newer), [`just`](https://github.com/casey/just), and a Wayland or X11
-session with the graphics libraries GPUI needs.
+You need Rust 1.88 or newer (edition 2024 with let-chains), [`just`](https://github.com/casey/just), and a Wayland
+or X11 session with the graphics libraries GPUI needs.
 
 ```sh
 just run        # build in release mode and start it
@@ -54,7 +54,7 @@ Every key can be pressed from the keyboard. The map is XP's, with `Ctrl` shortcu
 | `Ctrl+L` `Ctrl+R` `Ctrl+M` `Ctrl+P` | MC, MR, MS, M+ |
 | `Ctrl+C` / `Ctrl+V` | copy the display / paste a number |
 | `Ctrl+1` / `Ctrl+2` | Standard / Scientific |
-| `Ctrl+Q` or `Ctrl+W` | close the window |
+| `Ctrl+Q` or `Ctrl+W` | close the window (the window also has its own close button) |
 
 In Scientific mode:
 
@@ -84,8 +84,8 @@ digit_grouping = true       # 1,234,567 or 1234567
 angle_unit = "degrees"      # "degrees", "radians" or "grads"
 ```
 
-A missing file means the defaults. A file that cannot be read, a value that is not allowed or a key it does not know also gives the
-defaults, and the window shows why; the calculator always starts.
+A missing file means the defaults. So does a file that cannot be read, a value that is not allowed or a key the
+calculator does not know; the window then shows why. The calculator always starts.
 
 ### Themes
 
@@ -111,5 +111,7 @@ The built-in theme is in [`src/themes/michi-carbonfox.toml`](src/themes/michi-ca
 
 Early. The calculation engine has unit tests; the interface is checked by running it. The design and the plan it was
 built from are in [`docs/superpowers`](docs/superpowers).
+
+## License
 
 MIT, see `LICENSE`.
