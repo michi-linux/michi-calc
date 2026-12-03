@@ -1,8 +1,8 @@
 //! The keys: what each one is called, what it presses and how it looks.
 
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, div, px, svg,
+    AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, div, px, svg,
 };
 
 use super::{Calc, assets};
@@ -86,7 +86,8 @@ impl Calc {
             .border_1()
             .border_color(p.color("hairline"))
             .bg(p.color("panel"))
-            .text_size(px(14.))
+            .text_size(px(22.))
+            .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.color("accent"))
             .child(if view.memory { "M" } else { "" })
             .into_any_element();
