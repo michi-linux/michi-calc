@@ -1,5 +1,6 @@
 //! The window: a display, a mode selector and a keypad, all drawn from the theme's tokens.
 
+mod keyboard;
 mod keypad;
 mod scientific;
 
