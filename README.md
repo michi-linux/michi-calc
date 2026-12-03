@@ -28,7 +28,7 @@ arithmetic, which XP had.
 
 ## Build and run
 
-You need Rust with edition 2024 support (1.85 or newer), [`just`](https://github.com/casey/just), and a Wayland or X11
+You need Rust with let-chains in edition 2024 (1.88 or newer), [`just`](https://github.com/casey/just), and a Wayland or X11
 session with the graphics libraries GPUI needs.
 
 ```sh
