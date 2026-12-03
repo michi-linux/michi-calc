@@ -1,0 +1,87 @@
+/// Formats `value` with 15 significant digits, optionally grouping thousands and forcing exponent form.
+pub fn format(value: f64, grouping: bool, sci: bool) -> String {
+    if value == 0.0 {
+        return "0".into();
+    }
+    let sign = if value < 0.0 { "-" } else { "" };
+    // `{:e}` with 14 decimals rounds to exactly 15 significant digits: "d.dddddddddddddde<exp>".
+    let text = std::format!("{:.14e}", value.abs());
+    let (mantissa, exp) = text.split_once('e').expect("exponent form");
+    let exp: i32 = exp.parse().expect("integer exponent");
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let digits = digits.trim_end_matches('0');
+    let digits = if digits.is_empty() { "0" } else { digits };
+
+    if sci || exp >= 16 || exp < -7 {
+        let (first, rest) = digits.split_at(1);
+        let point = if rest.is_empty() { "" } else { "." };
+        return std::format!("{sign}{first}{point}{rest}e{}{}", if exp < 0 { "-" } else { "+" }, exp.abs());
+    }
+
+    let (int, frac) = if exp >= 0 {
+        let int_len = exp as usize + 1;
+        let padded = std::format!("{digits:0<int_len$}");
+        (padded[..int_len].to_string(), padded[int_len..].to_string())
+    } else {
+        ("0".to_string(), std::format!("{}{digits}", "0".repeat((-exp - 1) as usize)))
+    };
+    let int = if grouping { group(&int) } else { int };
+    let point = if frac.is_empty() { "" } else { "." };
+    std::format!("{sign}{int}{point}{frac}")
+}
+
+fn group(int: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn float_noise_is_rounded_away() {
+        assert_eq!(format(0.1 + 0.2, true, false), "0.3");
+    }
+
+    #[test]
+    fn integers_group_thousands() {
+        assert_eq!(format(1234567.0, true, false), "1,234,567");
+    }
+
+    #[test]
+    fn grouping_can_be_off() {
+        assert_eq!(format(1234567.0, false, false), "1234567");
+    }
+
+    #[test]
+    fn huge_values_switch_to_exponent_form() {
+        assert_eq!(format(1e20, true, false), "1e+20");
+    }
+
+    #[test]
+    fn fe_forces_exponent_form() {
+        assert_eq!(format(12345.0, true, true), "1.2345e+4");
+    }
+
+    #[test]
+    fn negative_zero_shows_as_zero() {
+        assert_eq!(format(-0.0, true, false), "0");
+    }
+
+    #[test]
+    fn one_third_keeps_fifteen_significant_digits() {
+        assert_eq!(format(1.0 / 3.0, true, false), "0.333333333333333");
+    }
+
+    #[test]
+    fn negatives_keep_their_sign_and_grouping() {
+        assert_eq!(format(-1234.5, true, false), "-1,234.5");
+    }
+}

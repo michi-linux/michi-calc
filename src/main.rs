@@ -1,3 +1,5 @@
+mod engine;
+
 use gpui::{App, AppContext, Context, IntoElement, Render, Window, WindowOptions, div};
 
 struct Root;
