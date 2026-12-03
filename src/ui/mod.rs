@@ -1,5 +1,6 @@
 //! The window: a display, a mode selector and a keypad, all drawn from the theme's tokens.
 
+mod assets;
 mod keyboard;
 mod keypad;
 mod scientific;
@@ -11,6 +12,8 @@ use gpui::{
     AnyElement, ClipboardItem, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
     ParentElement, Pixels, Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div, px, size,
 };
+
+pub use assets::Assets;
 
 use crate::config::Config;
 use crate::engine::{Calculator, Key, Mode, View};

@@ -2,10 +2,10 @@
 
 use gpui::{
     AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, div, px,
+    Styled, div, px, svg,
 };
 
-use super::Calc;
+use super::{Calc, assets};
 use crate::engine::{Func, Key, Mode, View};
 
 /// How a key is drawn.
@@ -121,6 +121,16 @@ impl Calc {
             Function | Memory | Clear => (p.color("panel"), p.color("text_secondary")),
             Number => (p.color("card"), p.color("text")),
         };
+        // Backspace is an icon; every other key is its label.
+        let glyph = if key == Back {
+            svg()
+                .path(assets::BACKSPACE)
+                .size(px(24.))
+                .text_color(text)
+                .into_any_element()
+        } else {
+            label.into_any_element()
+        };
         let base = div()
             .id(SharedString::from(format!("key-{key:?}")))
             .flex_1()
@@ -131,7 +141,7 @@ impl Calc {
             .text_size(px(if kind == Memory { 13. } else { 18. }))
             .bg(fill)
             .text_color(text)
-            .child(label);
+            .child(glyph);
         if !enabled {
             return base
                 .bg(p.color("panel"))
