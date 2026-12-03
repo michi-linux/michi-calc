@@ -218,7 +218,9 @@ impl Calculator {
 
     /// Takes `text` as the display value; `false` (and nothing changes) when it is not a number.
     pub fn paste(&mut self, text: &str) -> bool {
-        let Some(value) = number::parse_text(text, self.base) else { return false };
+        let Some(value) = number::parse_text(text, self.base) else {
+            return false;
+        };
         if self.error.is_some() {
             self.clear();
         }
@@ -250,7 +252,10 @@ impl Calculator {
         if self.error.is_some() {
             self.clear();
             // The next digit starts over, and the selectors apply as usual; any other key only clears the error.
-            if !matches!(key, Key::Digit(_) | Key::SetMode(_) | Key::SetBase(_) | Key::SetAngle(_)) {
+            if !matches!(
+                key,
+                Key::Digit(_) | Key::SetMode(_) | Key::SetBase(_) | Key::SetAngle(_)
+            ) {
                 return;
             }
         }
@@ -368,7 +373,11 @@ impl Calculator {
                 self.settle();
             }
             Key::Pi => {
-                self.cur = Num::from_f(if self.inv { std::f64::consts::TAU } else { std::f64::consts::PI });
+                self.cur = Num::from_f(if self.inv {
+                    std::f64::consts::TAU
+                } else {
+                    std::f64::consts::PI
+                });
                 self.settle();
                 self.reset_modifiers();
             }
@@ -497,7 +506,9 @@ impl Calculator {
 
     /// Pops the top operator and folds it with its two operands.
     fn reduce(&mut self) -> Result<(), &'static str> {
-        let Some(Sym::Bin(op)) = self.ops.pop() else { return Ok(()) };
+        let Some(Sym::Bin(op)) = self.ops.pop() else {
+            return Ok(());
+        };
         let b = self.vals.pop().expect("right operand");
         let a = self.vals.pop().expect("left operand");
         self.vals.push(op.apply(a, b, self.base)?);
@@ -704,7 +715,10 @@ mod tests {
 
     #[test]
     fn float_noise_does_not_reach_the_display() {
-        assert_eq!(run(&[Digit(0), Point, Digit(1), Add, Digit(0), Point, Digit(2), Equals]), "0.3");
+        assert_eq!(
+            run(&[Digit(0), Point, Digit(1), Add, Digit(0), Point, Digit(2), Equals]),
+            "0.3"
+        );
     }
 
     #[test]
@@ -739,7 +753,10 @@ mod tests {
     fn dividing_by_zero_is_an_error() {
         let v = view_after(&[Digit(1), Div, Digit(0), Equals]);
         assert_eq!(v.error, Some("Cannot divide by zero"));
-        assert_eq!(view_after(&[Digit(0), Fn(Func::Recip)]).error, Some("Cannot divide by zero"));
+        assert_eq!(
+            view_after(&[Digit(0), Fn(Func::Recip)]).error,
+            Some("Cannot divide by zero")
+        );
     }
 
     #[test]
@@ -801,14 +818,31 @@ mod tests {
 
     #[test]
     fn power_binds_tighter_than_multiplication_and_is_right_associative() {
-        assert_eq!(sci(&[Digit(2), Mul, Digit(3), Fn(Func::XPowY), Digit(2), Equals]).text, "18");
-        assert_eq!(sci(&[Digit(2), Fn(Func::XPowY), Digit(3), Fn(Func::XPowY), Digit(2), Equals]).text, "512");
+        assert_eq!(
+            sci(&[Digit(2), Mul, Digit(3), Fn(Func::XPowY), Digit(2), Equals]).text,
+            "18"
+        );
+        assert_eq!(
+            sci(&[Digit(2), Fn(Func::XPowY), Digit(3), Fn(Func::XPowY), Digit(2), Equals]).text,
+            "512"
+        );
     }
 
     #[test]
     fn parentheses_group() {
         // Ignoring the parentheses would chain to 18; precedence alone would give 12.
-        let keys = [Digit(4), Add, Open, Digit(2), Add, Digit(3), Close, Mul, Digit(2), Equals];
+        let keys = [
+            Digit(4),
+            Add,
+            Open,
+            Digit(2),
+            Add,
+            Digit(3),
+            Close,
+            Mul,
+            Digit(2),
+            Equals,
+        ];
         assert_eq!(sci(&keys).text, "14");
     }
 
@@ -850,7 +884,10 @@ mod tests {
     fn sine_key_uses_degrees_by_default_and_errors_on_a_bad_input() {
         assert_eq!(sci(&[Digit(9), Digit(0), Fn(Func::Sin)]).text, "1");
         assert_eq!(sci(&[Digit(0), Fn(Func::Ln)]).error, Some("Invalid input for function"));
-        assert_eq!(sci(&[Digit(1), Sign, Fn(Func::Fact)]).error, Some("Invalid input for function"));
+        assert_eq!(
+            sci(&[Digit(1), Sign, Fn(Func::Fact)]).error,
+            Some("Invalid input for function")
+        );
     }
 
     #[test]
@@ -904,7 +941,10 @@ mod tests {
     fn the_angle_unit_can_be_chosen() {
         let v = sci(&[SetAngle(Angle::Grads)]);
         assert_eq!(v.angle, Angle::Grads);
-        assert_eq!(sci(&[SetAngle(Angle::Grads), Digit(1), Digit(0), Digit(0), Fn(Func::Sin)]).text, "1");
+        assert_eq!(
+            sci(&[SetAngle(Angle::Grads), Digit(1), Digit(0), Digit(0), Fn(Func::Sin)]).text,
+            "1"
+        );
     }
 
     fn hex(keys: &[Key]) -> View {
@@ -939,10 +979,23 @@ mod tests {
         c.press(SetMode(Mode::Scientific));
         assert!(c.enabled(Fn(Func::Sin)) && c.enabled(SetAngle(Angle::Radians)) && c.enabled(Point));
         c.press(SetBase(Base::Hex));
-        for k in [Fn(Func::Sin), Fn(Func::Ln), Pi, Exp, Dms, Point, Percent, SetAngle(Angle::Radians), Inv, Hyp] {
+        for k in [
+            Fn(Func::Sin),
+            Fn(Func::Ln),
+            Pi,
+            Exp,
+            Dms,
+            Point,
+            Percent,
+            SetAngle(Angle::Radians),
+            Inv,
+            Hyp,
+        ] {
             assert!(!c.enabled(k), "{k:?}");
         }
-        for k in [Add, Mod, And, Or, Xor, Not, Lsh, Int, Open, Close, Sign, Equals, Back, Ce, C, Mr] {
+        for k in [
+            Add, Mod, And, Or, Xor, Not, Lsh, Int, Open, Close, Sign, Equals, Back, Ce, C, Mr,
+        ] {
             assert!(c.enabled(k), "{k:?}");
         }
     }
@@ -956,7 +1009,10 @@ mod tests {
     #[test]
     fn switching_base_converts_the_value() {
         assert_eq!(sci(&[Digit(2), Digit(5), Digit(5), SetBase(Base::Hex)]).text, "FF");
-        assert_eq!(sci(&[Digit(2), Digit(5), Digit(5), SetBase(Base::Hex), SetBase(Base::Dec)]).text, "255");
+        assert_eq!(
+            sci(&[Digit(2), Digit(5), Digit(5), SetBase(Base::Hex), SetBase(Base::Dec)]).text,
+            "255"
+        );
         assert_eq!(sci(&[Digit(5), SetBase(Base::Bin)]).text, "101");
         assert_eq!(sci(&[Digit(8), SetBase(Base::Oct)]).text, "10");
     }
@@ -986,7 +1042,10 @@ mod tests {
     fn the_full_64_bit_range_is_exact() {
         let max = [[Digit(7)].as_slice(), &[f(); 15]].concat();
         assert_eq!(hex(&max).text, "7FFFFFFFFFFFFFFF");
-        assert_eq!(hex(&[&max[..], &[Add, Digit(1), Equals]].concat()).text, "8000000000000000");
+        assert_eq!(
+            hex(&[&max[..], &[Add, Digit(1), Equals]].concat()).text,
+            "8000000000000000"
+        );
         assert_eq!(hex(&[f(); 16]).text, "FFFFFFFFFFFFFFFF");
         assert_eq!(hex(&[&[f(); 16][..], &[Add, Digit(1), Equals]].concat()).text, "0");
     }
@@ -1000,7 +1059,10 @@ mod tests {
     #[test]
     fn integer_division_truncates_and_zero_is_an_error() {
         assert_eq!(hex(&[Digit(7), Div, Digit(2), Equals]).text, "3");
-        assert_eq!(hex(&[Digit(7), Div, Digit(0), Equals]).error, Some("Cannot divide by zero"));
+        assert_eq!(
+            hex(&[Digit(7), Div, Digit(0), Equals]).error,
+            Some("Cannot divide by zero")
+        );
     }
 
     #[test]
@@ -1022,7 +1084,10 @@ mod tests {
 
     #[test]
     fn mod_by_zero_is_an_error() {
-        assert_eq!(sci(&[Digit(7), Mod, Digit(0), Equals]).error, Some("Cannot divide by zero"));
+        assert_eq!(
+            sci(&[Digit(7), Mod, Digit(0), Equals]).error,
+            Some("Cannot divide by zero")
+        );
     }
 
     #[test]
@@ -1200,7 +1265,9 @@ mod tests {
 
     #[test]
     fn paste_ignores_anything_else() {
-        for junk in ["abc", "", "   ", "1e999", "inf", "NaN", ".", "-", "1.2.3", "12abc", "0x10"] {
+        for junk in [
+            "abc", "", "   ", "1e999", "inf", "NaN", ".", "-", "1.2.3", "12abc", "0x10",
+        ] {
             assert_eq!(pasted(junk), (false, "0".into()), "{junk:?}");
         }
     }
@@ -1283,7 +1350,10 @@ mod tests {
     fn a_closed_group_is_the_result_and_equals_does_not_repeat_it() {
         assert_eq!(sci(&[Open, Digit(2), Add, Digit(3), Close, Equals]).text, "5");
         assert_eq!(sci(&[Open, Digit(2), Add, Close, Equals]).text, "4");
-        assert_eq!(sci(&[Open, Digit(2), Add, Digit(3), Close, Mul, Digit(4), Equals]).text, "20");
+        assert_eq!(
+            sci(&[Open, Digit(2), Add, Digit(3), Close, Mul, Digit(4), Equals]).text,
+            "20"
+        );
     }
 
     #[test]
@@ -1295,7 +1365,18 @@ mod tests {
 
     #[test]
     fn a_group_after_an_earlier_result_does_not_inherit_its_operation() {
-        let keys = [Digit(5), Add, Digit(3), Equals, Open, Digit(2), Add, Digit(3), Close, Equals];
+        let keys = [
+            Digit(5),
+            Add,
+            Digit(3),
+            Equals,
+            Open,
+            Digit(2),
+            Add,
+            Digit(3),
+            Close,
+            Equals,
+        ];
         assert_eq!(sci(&keys).text, "5");
     }
 
@@ -1344,7 +1425,21 @@ mod tests {
         ] {
             assert!(!c.enabled(k), "{k:?}");
         }
-        for k in [Digit(9), Point, Sign, Add, Sub, Mul, Div, Equals, Percent, Fn(Func::Sqrt), Fn(Func::Recip), Mr, Mplus] {
+        for k in [
+            Digit(9),
+            Point,
+            Sign,
+            Add,
+            Sub,
+            Mul,
+            Div,
+            Equals,
+            Percent,
+            Fn(Func::Sqrt),
+            Fn(Func::Recip),
+            Mr,
+            Mplus,
+        ] {
             assert!(c.enabled(k), "{k:?}");
         }
         assert_eq!(run(&[Digit(9), Fn(Func::Sin)]), "9");

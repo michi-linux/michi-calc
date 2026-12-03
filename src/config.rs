@@ -18,7 +18,12 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { theme: theme::DEFAULT.into(), mode: Mode::Standard, digit_grouping: true, angle_unit: Angle::Degrees }
+        Config {
+            theme: theme::DEFAULT.into(),
+            mode: Mode::Standard,
+            digit_grouping: true,
+            angle_unit: Angle::Degrees,
+        }
     }
 }
 
@@ -108,14 +113,22 @@ mod tests {
             "full",
             "theme = \"Mine\"\nmode = \"scientific\"\ndigit_grouping = false\nangle_unit = \"radians\"\n",
         );
-        let want = Config { theme: "Mine".into(), mode: Mode::Scientific, digit_grouping: false, angle_unit: Angle::Radians };
+        let want = Config {
+            theme: "Mine".into(),
+            mode: Mode::Scientific,
+            digit_grouping: false,
+            angle_unit: Angle::Radians,
+        };
         assert_eq!(load_from(&path), (want, None));
     }
 
     #[test]
     fn a_partial_file_keeps_the_defaults_for_the_rest() {
         let path = file("partial", "mode = \"scientific\"\n");
-        let want = Config { mode: Mode::Scientific, ..defaults() };
+        let want = Config {
+            mode: Mode::Scientific,
+            ..defaults()
+        };
         assert_eq!(load_from(&path), (want, None));
     }
 
@@ -155,7 +168,10 @@ mod tests {
         assert_eq!(dir_from(some("/x"), some("/h")), PathBuf::from("/x/michi-calc"));
         assert_eq!(dir_from(None, some("/h")), PathBuf::from("/h/.config/michi-calc"));
         assert_eq!(dir_from(some(""), some("/h")), PathBuf::from("/h/.config/michi-calc"));
-        assert_eq!(dir_from(some("relative"), some("/h")), PathBuf::from("/h/.config/michi-calc"));
+        assert_eq!(
+            dir_from(some("relative"), some("/h")),
+            PathBuf::from("/h/.config/michi-calc")
+        );
     }
 
     #[test]

@@ -43,7 +43,11 @@ fn trig(func: Func, x: f64, inv: bool, hyp: bool, angle: Angle) -> f64 {
             };
             // ponytail: values under 1e-15 read as exact zero for degrees and grads (sin 180 = 0); a true value
             // that small is lost. Radians keep the raw result.
-            if angle != Angle::Radians && v.abs() < 1e-15 { 0.0 } else { v }
+            if angle != Angle::Radians && v.abs() < 1e-15 {
+                0.0
+            } else {
+                v
+            }
         }
         (false, true) => match func {
             Func::Sin => x.sinh(),
@@ -107,7 +111,11 @@ pub fn dms(x: f64, inv: bool) -> f64 {
     let minutes = round10((x - d) * scale);
     let m = minutes.trunc();
     let s = round10((minutes - m) * scale);
-    sign * if inv { d + m / per_minute + s / 3600.0 } else { d + m / per_minute + s / 10000.0 }
+    sign * if inv {
+        d + m / per_minute + s / 3600.0
+    } else {
+        d + m / per_minute + s / 10000.0
+    }
 }
 
 #[cfg(test)]

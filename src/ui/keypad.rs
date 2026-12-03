@@ -1,8 +1,8 @@
 //! The keys: what each one is called, what it presses and how it looks.
 
 use gpui::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, div, px,
+    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
+    Styled, div, px,
 };
 
 use super::Calc;
@@ -26,13 +26,42 @@ type Row = &'static [Def];
 use Key::*;
 use Kind::*;
 
-const MEMORY: Row = &[("MC", Mc, Memory), ("MR", Mr, Memory), ("MS", Ms, Memory), ("M+", Mplus, Memory)];
+const MEMORY: Row = &[
+    ("MC", Mc, Memory),
+    ("MR", Mr, Memory),
+    ("MS", Ms, Memory),
+    ("M+", Mplus, Memory),
+];
 const CLEAR: Row = &[("⌫", Back, Clear), ("CE", Ce, Clear), ("C", C, Clear)];
 const STANDARD: [Row; 4] = [
-    &[("7", Digit(7), Number), ("8", Digit(8), Number), ("9", Digit(9), Number), ("÷", Div, Operator), ("√", Fn(Func::Sqrt), Function)],
-    &[("4", Digit(4), Number), ("5", Digit(5), Number), ("6", Digit(6), Number), ("×", Mul, Operator), ("%", Percent, Function)],
-    &[("1", Digit(1), Number), ("2", Digit(2), Number), ("3", Digit(3), Number), ("−", Sub, Operator), ("1/x", Fn(Func::Recip), Function)],
-    &[("0", Digit(0), Number), ("±", Sign, Number), (".", Point, Number), ("+", Add, Operator), ("=", Equals, Primary)],
+    &[
+        ("7", Digit(7), Number),
+        ("8", Digit(8), Number),
+        ("9", Digit(9), Number),
+        ("÷", Div, Operator),
+        ("√", Fn(Func::Sqrt), Function),
+    ],
+    &[
+        ("4", Digit(4), Number),
+        ("5", Digit(5), Number),
+        ("6", Digit(6), Number),
+        ("×", Mul, Operator),
+        ("%", Percent, Function),
+    ],
+    &[
+        ("1", Digit(1), Number),
+        ("2", Digit(2), Number),
+        ("3", Digit(3), Number),
+        ("−", Sub, Operator),
+        ("1/x", Fn(Func::Recip), Function),
+    ],
+    &[
+        ("0", Digit(0), Number),
+        ("±", Sign, Number),
+        (".", Point, Number),
+        ("+", Add, Operator),
+        ("=", Equals, Primary),
+    ],
 ];
 
 impl Calc {
@@ -45,7 +74,9 @@ impl Calc {
 
     fn standard(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut pad = div().flex().flex_col().gap(px(6.)).flex_1();
-        pad = pad.child(self.key_row(MEMORY, cx).h(px(34.))).child(self.key_row(CLEAR, cx).h(px(40.)));
+        pad = pad
+            .child(self.key_row(MEMORY, cx).h(px(34.)))
+            .child(self.key_row(CLEAR, cx).h(px(40.)));
         for row in STANDARD {
             pad = pad.child(self.key_row(row, cx).h(px(54.)));
         }
@@ -54,7 +85,11 @@ impl Calc {
 
     /// The keys side by side, sharing the width; the caller sets the height.
     pub(super) fn key_row(&self, row: &[Def], cx: &mut Context<Self>) -> Div {
-        div().flex().flex_row().gap(px(6.)).children(row.iter().map(|&(label, key, kind)| self.key(label, key, kind, cx)))
+        div()
+            .flex()
+            .flex_row()
+            .gap(px(6.))
+            .children(row.iter().map(|&(label, key, kind)| self.key(label, key, kind, cx)))
     }
 
     fn key(&self, label: &'static str, key: Key, kind: Kind, cx: &mut Context<Self>) -> AnyElement {
@@ -78,7 +113,10 @@ impl Calc {
             .text_color(text)
             .child(label);
         if !enabled {
-            return base.bg(p.color("panel")).text_color(p.color("text_tertiary")).into_any_element();
+            return base
+                .bg(p.color("panel"))
+                .text_color(p.color("text_tertiary"))
+                .into_any_element();
         }
         base.cursor_pointer()
             .hover(|s| s.bg(p.color("card_hover")))

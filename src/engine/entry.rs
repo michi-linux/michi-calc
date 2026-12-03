@@ -9,7 +9,9 @@ pub fn push_digit(text: &mut String, d: u8, base: Base) {
     if u32::from(d) >= base.radix() || text.chars().filter(char::is_ascii_alphanumeric).count() >= MAX_DIGITS {
         return;
     }
-    let c = char::from_digit(u32::from(d), 16).expect("digit below 16").to_ascii_uppercase();
+    let c = char::from_digit(u32::from(d), 16)
+        .expect("digit below 16")
+        .to_ascii_uppercase();
     if text == "0" {
         text.clear();
     } else if text == "-0" {

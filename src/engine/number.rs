@@ -18,7 +18,11 @@ pub fn format(value: f64, grouping: bool, sci: bool) -> String {
     if sci || exp >= 16 || exp < -7 {
         let (first, rest) = digits.split_at(1);
         let point = if rest.is_empty() { "" } else { "." };
-        return std::format!("{sign}{first}{point}{rest}e{}{}", if exp < 0 { "-" } else { "+" }, exp.abs());
+        return std::format!(
+            "{sign}{first}{point}{rest}e{}{}",
+            if exp < 0 { "-" } else { "+" },
+            exp.abs()
+        );
     }
 
     let (int, frac) = if exp >= 0 {
@@ -26,7 +30,10 @@ pub fn format(value: f64, grouping: bool, sci: bool) -> String {
         let padded = std::format!("{digits:0<int_len$}");
         (padded[..int_len].to_string(), padded[int_len..].to_string())
     } else {
-        ("0".to_string(), std::format!("{}{digits}", "0".repeat((-exp - 1) as usize)))
+        (
+            "0".to_string(),
+            std::format!("{}{digits}", "0".repeat((-exp - 1) as usize)),
+        )
     };
     let int = if grouping { group(&int) } else { int };
     let point = if frac.is_empty() { "" } else { "." };

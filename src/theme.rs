@@ -49,7 +49,10 @@ fn colour(text: &str) -> Option<Hsla> {
 impl Palette {
     pub fn color(&self, token: &str) -> Hsla {
         debug_assert!(self.colors.contains_key(token), "unknown theme token {token}");
-        self.colors.get(token).copied().unwrap_or_else(|| rgba(0xFF00FFFF).into())
+        self.colors
+            .get(token)
+            .copied()
+            .unwrap_or_else(|| rgba(0xFF00FFFF).into())
     }
 }
 
@@ -66,7 +69,9 @@ pub fn load(name: &str, dir: &Path) -> (Palette, Option<String>) {
     files.sort();
     let mut skipped = Vec::new();
     for path in files {
-        let file = path.file_name().map_or_else(String::new, |f| f.to_string_lossy().into_owned());
+        let file = path
+            .file_name()
+            .map_or_else(String::new, |f| f.to_string_lossy().into_owned());
         match std::fs::read_to_string(&path) {
             Err(e) => skipped.push(format!("{file}: {e}")),
             Ok(text) => match toml::from_str::<Raw>(&text) {
@@ -100,13 +105,28 @@ fn resolve(raw: Raw) -> (Palette, Option<String>) {
         }
     }
     let warning = (!warnings.is_empty()).then(|| format!("theme {}: {}", raw.name, warnings.join("; ")));
-    (Palette { name: raw.name, mode: raw.mode, colors }, warning)
+    (
+        Palette {
+            name: raw.name,
+            mode: raw.mode,
+            colors,
+        },
+        warning,
+    )
 }
 
 fn built_in() -> Palette {
     let raw: Raw = toml::from_str(BUILT_IN).expect("the built-in theme parses");
-    let colors = raw.colors.iter().map(|(k, v)| (k.clone(), colour(v).expect("built-in colours are valid"))).collect();
-    Palette { name: raw.name, mode: raw.mode, colors }
+    let colors = raw
+        .colors
+        .iter()
+        .map(|(k, v)| (k.clone(), colour(v).expect("built-in colours are valid")))
+        .collect();
+    Palette {
+        name: raw.name,
+        mode: raw.mode,
+        colors,
+    }
 }
 
 #[cfg(test)]
@@ -162,8 +182,18 @@ mod tests {
 
     #[test]
     fn a_user_theme_loads_by_name() {
-        let tokens: String = built_in().colors.keys().map(|k| format!("{k} = \"#112233\"\n")).collect();
-        let dir = Dir::new("full", &[("mine.toml", &format!("name = \"Mine\"\nmode = \"light\"\n[colors]\n{tokens}"))]);
+        let tokens: String = built_in()
+            .colors
+            .keys()
+            .map(|k| format!("{k} = \"#112233\"\n"))
+            .collect();
+        let dir = Dir::new(
+            "full",
+            &[(
+                "mine.toml",
+                &format!("name = \"Mine\"\nmode = \"light\"\n[colors]\n{tokens}"),
+            )],
+        );
         let (p, warning) = load("Mine", &dir.0);
         assert_eq!((p.name.as_str(), p.mode, warning), ("Mine", Mode::Light, None));
         assert_eq!(p.color("window"), hsla(0x112233FF));
@@ -172,7 +202,13 @@ mod tests {
 
     #[test]
     fn a_partial_theme_keeps_the_base_values() {
-        let dir = Dir::new("partial", &[("p.toml", "name = \"P\"\nmode = \"dark\"\n[colors]\nwindow = \"#010203\"\n")]);
+        let dir = Dir::new(
+            "partial",
+            &[(
+                "p.toml",
+                "name = \"P\"\nmode = \"dark\"\n[colors]\nwindow = \"#010203\"\n",
+            )],
+        );
         let (p, warning) = load("P", &dir.0);
         assert_eq!(warning, None);
         assert_eq!(p.color("window"), hsla(0x010203FF));
@@ -181,7 +217,13 @@ mod tests {
 
     #[test]
     fn a_bad_colour_keeps_the_base_value_and_warns() {
-        let dir = Dir::new("bad", &[("b.toml", "name = \"B\"\nmode = \"dark\"\n[colors]\nwindow = \"#GGGGGG\"\naccent = \"#010203\"\n")]);
+        let dir = Dir::new(
+            "bad",
+            &[(
+                "b.toml",
+                "name = \"B\"\nmode = \"dark\"\n[colors]\nwindow = \"#GGGGGG\"\naccent = \"#010203\"\n",
+            )],
+        );
         let (p, warning) = load("B", &dir.0);
         assert_eq!(p.color("window"), built_in().color("window"));
         assert_eq!(p.color("accent"), hsla(0x010203FF));
@@ -190,7 +232,13 @@ mod tests {
 
     #[test]
     fn an_unknown_token_is_reported_and_ignored() {
-        let dir = Dir::new("token", &[("t.toml", "name = \"T\"\nmode = \"dark\"\n[colors]\nbogus = \"#000000\"\n")]);
+        let dir = Dir::new(
+            "token",
+            &[(
+                "t.toml",
+                "name = \"T\"\nmode = \"dark\"\n[colors]\nbogus = \"#000000\"\n",
+            )],
+        );
         let (p, warning) = load("T", &dir.0);
         assert_eq!(p.name, "T");
         assert!(warning.unwrap().contains("bogus"));
@@ -213,7 +261,13 @@ mod tests {
 
     #[test]
     fn a_user_file_can_replace_the_built_in() {
-        let dir = Dir::new("replace", &[("c.toml", "name = \"Michi Carbonfox\"\nmode = \"dark\"\n[colors]\nwindow = \"#000001\"\n")]);
+        let dir = Dir::new(
+            "replace",
+            &[(
+                "c.toml",
+                "name = \"Michi Carbonfox\"\nmode = \"dark\"\n[colors]\nwindow = \"#000001\"\n",
+            )],
+        );
         let (p, warning) = load(DEFAULT, &dir.0);
         assert_eq!((p.color("window"), warning), (hsla(0x000001FF), None));
     }

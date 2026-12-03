@@ -162,7 +162,11 @@ mod tests {
         ];
         for (letter, func) in table {
             assert_eq!(plain(letter, Some(letter)), Some(Key::Fn(func)), "{letter}");
-            assert_eq!(plain(letter, Some(&letter.to_uppercase())), Some(Key::Fn(func)), "{letter} shifted");
+            assert_eq!(
+                plain(letter, Some(&letter.to_uppercase())),
+                Some(Key::Fn(func)),
+                "{letter} shifted"
+            );
         }
         assert_eq!(plain("p", Some("p")), Some(Key::Pi));
         assert_eq!(plain("i", Some("i")), Some(Key::Inv));

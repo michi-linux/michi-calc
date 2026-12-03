@@ -31,7 +31,12 @@ impl Calc {
         calc.set_grouping(config.digit_grouping);
         calc.set_angle(config.angle_unit);
         calc.press(Key::SetMode(config.mode));
-        Calc { calc, palette, warning, focus: cx.focus_handle() }
+        Calc {
+            calc,
+            palette,
+            warning,
+            focus: cx.focus_handle(),
+        }
     }
 
     pub fn focus_handle(&self) -> FocusHandle {
@@ -118,7 +123,11 @@ impl Calc {
     fn mode_selector(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
         let items = [
             ("Standard", Key::SetMode(Mode::Standard), view.mode == Mode::Standard),
-            ("Scientific", Key::SetMode(Mode::Scientific), view.mode == Mode::Scientific),
+            (
+                "Scientific",
+                Key::SetMode(Mode::Scientific),
+                view.mode == Mode::Scientific,
+            ),
         ];
         self.segmented(&items, cx)
     }
@@ -152,12 +161,29 @@ impl Calc {
                     .h(px(18.))
                     .text_size(px(12.))
                     .text_color(p.color("text_secondary"))
-                    .child(div().w(px(18.)).text_color(p.color("accent")).child(if view.memory { "M" } else { "" }))
-                    .child(div().w(px(30.)).text_color(p.color("accent")).child(match view.open_parens {
-                        0 => String::new(),
-                        n => format!("(={n}"),
-                    }))
-                    .child(div().flex_1().flex().justify_end().overflow_hidden().child(view.expr.clone())),
+                    .child(
+                        div()
+                            .w(px(18.))
+                            .text_color(p.color("accent"))
+                            .child(if view.memory { "M" } else { "" }),
+                    )
+                    .child(
+                        div()
+                            .w(px(30.))
+                            .text_color(p.color("accent"))
+                            .child(match view.open_parens {
+                                0 => String::new(),
+                                n => format!("(={n}"),
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .justify_end()
+                            .overflow_hidden()
+                            .child(view.expr.clone()),
+                    ),
             )
             .child(
                 div()

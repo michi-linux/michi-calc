@@ -71,7 +71,11 @@ impl Bin {
                 _ => None,
             };
             if let Some(r) = r {
-                return if r.is_finite() { Ok(Num::from_f(r)) } else { Err(INVALID) };
+                return if r.is_finite() {
+                    Ok(Num::from_f(r))
+                } else {
+                    Err(INVALID)
+                };
             }
         }
         let (x, y) = (a.i, b.i);
