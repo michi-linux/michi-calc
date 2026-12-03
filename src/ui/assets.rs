@@ -9,6 +9,9 @@ pub const BACKSPACE: &str = "icons/backspace.svg";
 pub const MODE_STANDARD: &str = "icons/mode-standard.svg";
 pub const MODE_SCIENTIFIC: &str = "icons/mode-scientific.svg";
 
+pub const INVERSE: &str = "icons/inverse.svg";
+
+const INVERSE_SVG: &[u8] = include_bytes!("../../assets/icons/inverse.svg");
 const MODE_STANDARD_SVG: &[u8] = include_bytes!("../../assets/icons/mode-standard.svg");
 const MODE_SCIENTIFIC_SVG: &[u8] = include_bytes!("../../assets/icons/mode-scientific.svg");
 const BACKSPACE_SVG: &[u8] = include_bytes!("../../assets/icons/backspace.svg");
@@ -19,6 +22,7 @@ impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         Ok(match path {
             BACKSPACE => Some(Cow::Borrowed(BACKSPACE_SVG)),
+            INVERSE => Some(Cow::Borrowed(INVERSE_SVG)),
             MODE_STANDARD => Some(Cow::Borrowed(MODE_STANDARD_SVG)),
             MODE_SCIENTIFIC => Some(Cow::Borrowed(MODE_SCIENTIFIC_SVG)),
             _ => None,
@@ -43,7 +47,7 @@ mod tests {
 
     #[test]
     fn the_mode_icons_are_built_in() {
-        for path in [MODE_STANDARD, MODE_SCIENTIFIC] {
+        for path in [MODE_STANDARD, MODE_SCIENTIFIC, INVERSE] {
             assert!(Assets.load(path).unwrap().is_some(), "{path}");
         }
     }

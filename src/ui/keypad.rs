@@ -122,19 +122,16 @@ impl Calc {
             Function | Memory | Clear => (p.color("panel"), p.color("text_secondary")),
             Number => (p.color("card"), p.color("text")),
         };
-        // Backspace is an icon; every other key is its label.
-        let glyph = if key == Back {
-            svg()
-                .path(assets::BACKSPACE)
-                .size(px(if self.calc.view().mode == Mode::Scientific {
-                    28.
-                } else {
-                    34.
-                }))
-                .text_color(text)
-                .into_any_element()
-        } else {
-            label.into_any_element()
+        // Backspace and 1/x are icons; every other key is its label.
+        let scientific = self.calc.view().mode == Mode::Scientific;
+        let icon = match key {
+            Back => Some((assets::BACKSPACE, if scientific { 28. } else { 34. })),
+            Fn(Func::Recip) => Some((assets::INVERSE, 28.)),
+            _ => None,
+        };
+        let glyph = match icon {
+            Some((path, size)) => svg().path(path).size(px(size)).into_any_element(),
+            None => label.into_any_element(),
         };
         let base = div()
             .id(SharedString::from(format!("key-{key:?}")))
