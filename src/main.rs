@@ -1,4 +1,5 @@
 mod engine;
+mod theme;
 
 use gpui::{App, AppContext, Context, IntoElement, Render, Window, WindowOptions, div};
 
