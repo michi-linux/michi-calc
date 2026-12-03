@@ -239,7 +239,8 @@ impl Calculator {
     pub fn press(&mut self, key: Key) {
         if self.error.is_some() {
             self.clear();
-            if !matches!(key, Key::Digit(_)) {
+            // The next digit starts over, and the selectors apply as usual; any other key only clears the error.
+            if !matches!(key, Key::Digit(_) | Key::SetMode(_) | Key::SetBase(_) | Key::SetAngle(_)) {
                 return;
             }
         }
@@ -1286,5 +1287,22 @@ mod tests {
     fn a_group_after_an_earlier_result_does_not_inherit_its_operation() {
         let keys = [Digit(5), Add, Digit(3), Equals, Open, Digit(2), Add, Digit(3), Close, Equals];
         assert_eq!(sci(&keys).text, "5");
+    }
+
+    #[test]
+    fn selectors_still_work_while_an_error_shows() {
+        let boom = [Digit(1), Div, Digit(0), Equals];
+        let v = view_after(&[&boom[..], &[SetMode(Mode::Scientific)]].concat());
+        assert_eq!((v.mode, v.error), (Mode::Scientific, None));
+        let v = sci(&[&boom[..], &[SetBase(Base::Hex)]].concat());
+        assert_eq!((v.base, v.error), (Base::Hex, None));
+        let v = sci(&[&boom[..], &[SetAngle(Angle::Radians)]].concat());
+        assert_eq!((v.angle, v.error), (Angle::Radians, None));
+    }
+
+    #[test]
+    fn other_keys_are_still_swallowed_while_an_error_shows() {
+        let v = view_after(&[Digit(1), Div, Digit(0), Equals, Add]);
+        assert_eq!((v.error, v.expr.as_str()), (None, ""));
     }
 }

@@ -65,9 +65,11 @@ impl Calc {
 
     /// Presses `key`; switching mode also resizes the window to fit the other keypad.
     fn press(&mut self, key: Key, window: &mut Window, cx: &mut Context<Self>) {
+        let before = self.calc.view().mode;
         self.calc.press(key);
-        if let Key::SetMode(mode) = key {
-            window.resize(window_size(mode));
+        let after = self.calc.view().mode;
+        if after != before {
+            window.resize(window_size(after));
         }
         // Clicking a key must not take the keyboard away.
         self.focus.focus(window, cx);
