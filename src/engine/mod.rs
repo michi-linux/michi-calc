@@ -545,6 +545,10 @@ impl Calculator {
             }
         }
         self.ops.pop();
+        if self.ops.is_empty() {
+            // The group is the whole result; `=` must not repeat the operation that was inside it.
+            self.last = None;
+        }
         self.cur = self.vals.pop().expect("group value");
         self.expr.push(")".into());
         self.settle();
@@ -1262,5 +1266,25 @@ mod tests {
     fn memory_and_int_never_carry_an_infinity() {
         let v = sci(&[Digit(1), Exp, Digit(9), Digit(9), Digit(9), Ms, C, Mr, Int]);
         assert!(v.error.is_none() && !v.text.contains("inf"));
+    }
+
+    #[test]
+    fn a_closed_group_is_the_result_and_equals_does_not_repeat_it() {
+        assert_eq!(sci(&[Open, Digit(2), Add, Digit(3), Close, Equals]).text, "5");
+        assert_eq!(sci(&[Open, Digit(2), Add, Close, Equals]).text, "4");
+        assert_eq!(sci(&[Open, Digit(2), Add, Digit(3), Close, Mul, Digit(4), Equals]).text, "20");
+    }
+
+    #[test]
+    fn a_group_inside_a_calculation_still_finishes_it() {
+        let keys = [Digit(2), Mul, Open, Digit(3), Add, Digit(4), Close, Equals];
+        assert_eq!(sci(&keys).text, "14");
+        assert_eq!(sci(&[&keys[..], &[Equals]].concat()).text, "98");
+    }
+
+    #[test]
+    fn a_group_after_an_earlier_result_does_not_inherit_its_operation() {
+        let keys = [Digit(5), Add, Digit(3), Equals, Open, Digit(2), Add, Digit(3), Close, Equals];
+        assert_eq!(sci(&keys).text, "5");
     }
 }
