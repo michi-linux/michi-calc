@@ -54,6 +54,7 @@ Every key can be pressed from the keyboard. The map is XP's, with `Ctrl` shortcu
 | `Ctrl+L` `Ctrl+R` `Ctrl+M` `Ctrl+P` | MC, MR, MS, M+ |
 | `Ctrl+C` / `Ctrl+V` | copy the display / paste a number |
 | `Ctrl+1` / `Ctrl+2` | Standard / Scientific |
+| `Ctrl+Q` or `Ctrl+W` | close the window |
 
 In Scientific mode:
 
@@ -111,4 +112,4 @@ The built-in theme is in [`src/themes/michi-carbonfox.toml`](src/themes/michi-ca
 Early. The calculation engine has unit tests; the interface is checked by running it. The design and the plan it was
 built from are in [`docs/superpowers`](docs/superpowers).
 
-The license has not been chosen yet.
+MIT, see `LICENSE`.

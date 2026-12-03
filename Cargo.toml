@@ -2,6 +2,7 @@
 name = "michi-calc"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.7" }
