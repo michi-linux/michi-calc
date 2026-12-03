@@ -1,0 +1,95 @@
+<p align="center"><img src="assets/logo.svg" alt="michi-calc" width="128"></p>
+
+# michi-calc
+
+A desktop calculator for Linux, written in Rust with [GPUI](https://www.gpui.rs). Its functions and key layout follow
+the calculator that shipped with Windows XP, Standard and Scientific, in a modern interface themed with Michi
+Carbonfox by default.
+
+It is made for [Michi Linux](https://github.com/michi-linux). Linux is the target; Windows and macOS may follow, and
+nothing in the calculation engine depends on the platform.
+
+## Features
+
+- **Standard:** the XP key set, with memory (MC, MR, MS, M+), `%`, square root and `1/x`. Operations chain left to
+  right, as they did in XP, and `=` repeats the last operation.
+- **Scientific:** XP's grid of keys.
+  - Operator precedence and parentheses.
+  - Trigonometry in degrees, radians or grads, with Inv (inverse) and Hyp (hyperbolic).
+  - `ln`, `log`, `x^y`, `x²`, `x³`, `n!`, `π`, `Exp`, `F-E`, `dms` and `Int`.
+  - Hex, Dec, Oct and Bin with `Mod`, `And`, `Or`, `Xor`, `Lsh` and `Not`, on 64-bit integers.
+  - Statistics: `Sta`, `Dat`, `Ave`, `Sum` and `s`, with the Inv forms.
+- A visible Standard/Scientific selector instead of a menu bar.
+- Copy and paste with `Ctrl+C` and `Ctrl+V`, and the whole calculator from the keyboard.
+- Themes in TOML files, in the same format as [sysnyan](https://github.com/michi-linux/sysnyan).
+
+Numbers are `f64`, shown with 15 significant digits, so `0.1 + 0.2` reads `0.3`. There is no arbitrary-precision
+arithmetic, which XP had.
+
+## Build and run
+
+You need Rust with edition 2024 support (1.85 or newer), [`just`](https://github.com/casey/just), and a Wayland or X11
+session with the graphics libraries GPUI needs.
+
+```sh
+just run        # build in release mode and start it
+just dev        # debug build
+just test       # run the tests
+just install    # install under ~/.local: binary, desktop entry and icon
+```
+
+## Keyboard
+
+| Key | Does |
+| --- | --- |
+| `0`–`9`, `.` or `,` | digits and the decimal point |
+| `+` `-` `*` `/` `%` | operators |
+| `(` `)` | parentheses (Scientific) |
+| `A`–`F` | hex digits (Hex only) |
+| `Enter` or `=` | equals |
+| `Backspace` | remove the last digit |
+| `Delete` | CE, clear the entry |
+| `Esc` | C, clear everything |
+| `Ctrl+C` / `Ctrl+V` | copy the display / paste a number |
+
+## Configuration
+
+Settings live in `$XDG_CONFIG_HOME/michi-calc/config.toml` (`~/.config/michi-calc/config.toml` by default). Every
+key is optional:
+
+```toml
+theme = "Michi Carbonfox"   # a built-in theme, or the name of a file in themes/
+mode = "standard"           # "standard" or "scientific"
+digit_grouping = true       # 1,234,567 or 1234567
+angle_unit = "degrees"      # "degrees", "radians" or "grads"
+```
+
+A missing file means the defaults. A file that cannot be read, or a value that is not allowed, also gives the
+defaults, and the window shows why; the calculator always starts.
+
+### Themes
+
+Every `.toml` file in `~/.config/michi-calc/themes/` is a theme, chosen by its `name`:
+
+```toml
+name = "Mine"
+mode = "dark"
+
+[colors]
+window = "#161616"
+accent = "#FF9F43"
+```
+
+Colours are `#RRGGBB` or `#RRGGBBAA`. A theme gives only the tokens it wants to change; the others keep Michi
+Carbonfox's values. The interface uses `window`, `panel`, `card`, `card_hover`, `hairline`, `text`, `text_secondary`,
+`text_tertiary`, `accent`, `on_accent` and `red`. A theme file named like a built-in theme replaces it. Changing the
+theme takes effect when the calculator is restarted.
+
+The built-in theme is in [`src/themes/michi-carbonfox.toml`](src/themes/michi-carbonfox.toml).
+
+## Status
+
+Early. The calculation engine has unit tests; the interface is checked by running it. The design and the plan it was
+built from are in [`docs/superpowers`](docs/superpowers).
+
+The license has not been chosen yet.
