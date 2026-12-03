@@ -132,6 +132,8 @@ pub struct Calculator {
     entry: Option<String>,
     /// The value the display stands for; operators and `=` take their operand from here.
     cur: Num,
+    /// The memory register, shared by both modes and untouched by C.
+    memory: Num,
     vals: Vec<Num>,
     ops: Vec<Sym>,
     /// The last operator and its right operand, which `=` repeats.
@@ -156,6 +158,7 @@ impl Calculator {
             grouping: true,
             entry: None,
             cur: Num::ZERO,
+            memory: Num::ZERO,
             vals: Vec::new(),
             ops: Vec::new(),
             last: None,
@@ -247,6 +250,25 @@ impl Calculator {
             Key::Or => self.binary(Bin::Or),
             Key::Xor => self.binary(Bin::Xor),
             Key::Lsh => self.binary(Bin::Lsh),
+            Key::Mc => self.memory = Num::ZERO,
+            Key::Ms => {
+                self.memory = self.cur;
+                self.settle();
+            }
+            Key::Mr => {
+                self.cur = match self.base {
+                    Base::Dec => self.memory,
+                    _ => Num::from_i(self.memory.i),
+                };
+                self.settle();
+            }
+            Key::Mplus => match Bin::Add.apply(self.memory, self.cur, self.base) {
+                Ok(sum) => {
+                    self.memory = sum;
+                    self.settle();
+                }
+                Err(message) => self.fail(message),
+            },
             Key::Not => {
                 self.cur = Num::from_i(!self.cur.i);
                 self.settle();
@@ -485,7 +507,7 @@ impl Calculator {
             text,
             expr: self.expr.join(" "),
             error: self.error,
-            memory: false,
+            memory: self.memory.f != 0.0 || self.memory.i != 0,
             open_parens: self.ops.iter().filter(|s| matches!(s, Sym::Open)).count(),
             inv: self.inv,
             hyp: self.hyp,
@@ -927,5 +949,44 @@ mod tests {
         c.press(SetBase(Base::Hex));
         c.press(SetMode(Mode::Standard));
         assert_eq!(c.view().base, Base::Dec);
+    }
+
+    #[test]
+    fn memory_stores_and_recalls() {
+        let v = view_after(&[Digit(5), Ms, C, Mr]);
+        assert_eq!((v.text.as_str(), v.memory), ("5", true));
+    }
+
+    #[test]
+    fn memory_adds_to_itself() {
+        assert_eq!(run(&[Digit(5), Ms, Digit(3), Mplus, Mr]), "8");
+        assert_eq!(run(&[Digit(3), Mplus, Digit(4), Mplus, Mr]), "7");
+    }
+
+    #[test]
+    fn memory_clears() {
+        assert!(!view_after(&[Digit(5), Ms, Mc]).memory);
+        assert_eq!(run(&[Digit(5), Ms, Mc, Mr]), "0");
+    }
+
+    #[test]
+    fn storing_zero_leaves_the_indicator_off() {
+        assert!(!view_after(&[Digit(0), Ms]).memory);
+    }
+
+    #[test]
+    fn memory_survives_clear_and_a_mode_switch() {
+        assert_eq!(run(&[Digit(5), Ms, C, SetMode(Mode::Scientific), Mr]), "5");
+    }
+
+    #[test]
+    fn recall_feeds_the_next_operator() {
+        assert_eq!(run(&[Digit(5), Ms, Digit(2), Mul, Mr, Equals]), "10");
+    }
+
+    #[test]
+    fn memory_follows_the_base() {
+        assert_eq!(hex(&[f(), f(), Ms, C, Mr]).text, "FF");
+        assert_eq!(sci(&[Digit(3), Point, Digit(7), Ms, SetBase(Base::Hex), Mr]).text, "3");
     }
 }
