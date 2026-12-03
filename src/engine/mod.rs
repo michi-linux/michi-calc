@@ -1,5 +1,9 @@
 pub mod entry;
+pub mod eval;
+pub mod funcs;
 pub mod number;
+
+use eval::{Bin, DIV_ZERO, INVALID};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Base {
@@ -108,6 +112,12 @@ pub struct View {
     pub sta: bool,
 }
 
+/// Pending work on the expression stack: an operator waiting for its right operand, or an open parenthesis.
+#[derive(Debug, Clone, Copy)]
+enum Sym {
+    Bin(Bin),
+}
+
 pub struct Calculator {
     mode: Mode,
     base: Base,
@@ -117,7 +127,16 @@ pub struct Calculator {
     grouping: bool,
     /// The number being typed; `None` once the display shows a computed value.
     entry: Option<String>,
+    /// The value the display stands for; operators and `=` take their operand from here.
     cur: f64,
+    vals: Vec<f64>,
+    ops: Vec<Sym>,
+    /// The last operator and its right operand, which `=` repeats.
+    last: Option<(Bin, f64)>,
+    /// True right after an operator was pressed, so the next operator replaces it.
+    after_op: bool,
+    expr: Vec<String>,
+    error: Option<&'static str>,
 }
 
 impl Calculator {
@@ -131,6 +150,12 @@ impl Calculator {
             grouping: true,
             entry: None,
             cur: 0.0,
+            vals: Vec::new(),
+            ops: Vec::new(),
+            last: None,
+            after_op: false,
+            expr: Vec::new(),
+            error: None,
         }
     }
 
@@ -139,6 +164,12 @@ impl Calculator {
     }
 
     pub fn press(&mut self, key: Key) {
+        if self.error.is_some() {
+            self.clear();
+            if !matches!(key, Key::Digit(_)) {
+                return;
+            }
+        }
         match key {
             Key::Digit(d) => {
                 let base = self.base;
@@ -155,7 +186,10 @@ impl Calculator {
                     entry::toggle_sign(text);
                     self.sync();
                 }
-                None => self.cur = -self.cur,
+                None => {
+                    self.cur = -self.cur;
+                    self.after_op = false;
+                }
             },
             Key::Back => {
                 if let Some(text) = self.entry.as_mut() {
@@ -165,19 +199,57 @@ impl Calculator {
             }
             Key::Ce => {
                 self.entry = Some("0".into());
+                self.after_op = false;
                 self.sync();
             }
-            Key::C => {
-                let (mode, base, angle, grouping) = (self.mode, self.base, self.angle, self.grouping);
-                *self = Calculator::new();
-                (self.mode, self.base, self.angle, self.grouping) = (mode, base, angle, grouping);
+            Key::C => self.clear(),
+            Key::Add => self.binary(Bin::Add),
+            Key::Sub => self.binary(Bin::Sub),
+            Key::Mul => self.binary(Bin::Mul),
+            Key::Div => self.binary(Bin::Div),
+            Key::Equals => self.equals(),
+            Key::Percent => {
+                self.cur = self.vals.last().map_or(0.0, |a| a * self.cur / 100.0);
+                self.settle();
             }
+            Key::Fn(Func::Recip) if self.cur == 0.0 => self.fail(DIV_ZERO),
+            Key::Fn(f) => match funcs::apply(f, self.cur, self.inv, self.hyp, self.angle) {
+                Some(v) => {
+                    self.cur = v;
+                    self.settle();
+                }
+                None => self.fail(INVALID),
+            },
             _ => {}
         }
     }
 
+    /// Forgets the calculation in progress; settings stay.
+    fn clear(&mut self) {
+        self.entry = None;
+        self.cur = 0.0;
+        self.vals.clear();
+        self.ops.clear();
+        self.last = None;
+        self.after_op = false;
+        self.expr.clear();
+        self.error = None;
+    }
+
+    fn fail(&mut self, message: &'static str) {
+        self.clear();
+        self.error = Some(message);
+    }
+
+    /// The display now shows a computed value, not something being typed.
+    fn settle(&mut self) {
+        self.entry = None;
+        self.after_op = false;
+    }
+
     /// The buffer for the number being typed, starting a new one when the display shows a result.
     fn typing(&mut self) -> &mut String {
+        self.after_op = false;
         self.entry.get_or_insert_with(|| "0".into())
     }
 
@@ -188,15 +260,74 @@ impl Calculator {
         }
     }
 
+    fn show(&self, value: f64) -> String {
+        number::format(value, self.grouping, false)
+    }
+
+    /// Pops the top operator and folds it with its two operands.
+    fn reduce(&mut self) -> Result<(), &'static str> {
+        let Some(Sym::Bin(op)) = self.ops.pop() else { return Ok(()) };
+        let b = self.vals.pop().expect("right operand");
+        let a = self.vals.pop().expect("left operand");
+        self.vals.push(op.apply(a, b)?);
+        self.last = Some((op, b));
+        Ok(())
+    }
+
+    fn binary(&mut self, op: Bin) {
+        if self.after_op {
+            if let Some(Sym::Bin(top)) = self.ops.last_mut() {
+                *top = op;
+                self.expr.pop();
+                self.expr.push(op.symbol().into());
+            }
+            return;
+        }
+        self.expr.push(self.show(self.cur));
+        self.vals.push(self.cur);
+        while matches!(self.ops.last(), Some(Sym::Bin(_))) {
+            if let Err(message) = self.reduce() {
+                return self.fail(message);
+            }
+        }
+        self.ops.push(Sym::Bin(op));
+        self.expr.push(op.symbol().into());
+        self.cur = *self.vals.last().expect("operand");
+        self.entry = None;
+        self.after_op = true;
+    }
+
+    fn equals(&mut self) {
+        if self.ops.is_empty() {
+            if let Some((op, rhs)) = self.last {
+                match op.apply(self.cur, rhs) {
+                    Ok(v) => self.cur = v,
+                    Err(message) => return self.fail(message),
+                }
+            }
+        } else {
+            self.vals.push(self.cur);
+            while !self.ops.is_empty() {
+                if let Err(message) = self.reduce() {
+                    return self.fail(message);
+                }
+            }
+            self.cur = self.vals.pop().expect("result");
+            self.vals.clear();
+        }
+        self.expr.clear();
+        self.settle();
+    }
+
     pub fn view(&self) -> View {
         let text = match &self.entry {
             Some(text) => entry::show(text, self.grouping),
-            None => number::format(self.cur, self.grouping, false),
+            None => self.show(self.cur),
         };
         View {
             text,
-            expr: String::new(),
-            error: None,
+            expr: self.expr.join(" "),
+            error: self.error,
             memory: false,
             open_parens: 0,
             inv: self.inv,
@@ -287,5 +418,100 @@ mod tests {
     #[test]
     fn a_fresh_calculator_shows_zero() {
         assert_eq!(run(&[]), "0");
+    }
+
+    fn view_after(keys: &[Key]) -> View {
+        let mut c = Calculator::new();
+        for k in keys {
+            c.press(*k);
+        }
+        c.view()
+    }
+
+    #[test]
+    fn standard_chains_left_to_right() {
+        assert_eq!(run(&[Digit(2), Add, Digit(3), Mul, Digit(4), Equals]), "20");
+    }
+
+    #[test]
+    fn float_noise_does_not_reach_the_display() {
+        assert_eq!(run(&[Digit(0), Point, Digit(1), Add, Digit(0), Point, Digit(2), Equals]), "0.3");
+    }
+
+    #[test]
+    fn the_last_operator_pressed_wins() {
+        assert_eq!(run(&[Digit(5), Add, Mul, Digit(3), Equals]), "15");
+    }
+
+    #[test]
+    fn equals_without_an_operand_reuses_the_display() {
+        assert_eq!(run(&[Digit(5), Add, Equals]), "10");
+    }
+
+    #[test]
+    fn equals_repeats_the_last_operation() {
+        assert_eq!(run(&[Digit(5), Add, Digit(3), Equals, Equals]), "11");
+    }
+
+    #[test]
+    fn percent_is_a_share_of_the_first_operand() {
+        let keys = [Digit(2), Digit(0), Digit(0), Add, Digit(1), Digit(0), Percent];
+        assert_eq!(run(&keys), "20");
+        assert_eq!(run(&[&keys[..], &[Equals]].concat()), "220");
+    }
+
+    #[test]
+    fn sqrt_and_reciprocal_act_on_the_display() {
+        assert_eq!(run(&[Digit(9), Fn(Func::Sqrt)]), "3");
+        assert_eq!(run(&[Digit(4), Fn(Func::Recip)]), "0.25");
+    }
+
+    #[test]
+    fn dividing_by_zero_is_an_error() {
+        let v = view_after(&[Digit(1), Div, Digit(0), Equals]);
+        assert_eq!(v.error, Some("Cannot divide by zero"));
+        assert_eq!(view_after(&[Digit(0), Fn(Func::Recip)]).error, Some("Cannot divide by zero"));
+    }
+
+    #[test]
+    fn sqrt_of_a_negative_is_an_error() {
+        let v = view_after(&[Digit(1), Sign, Fn(Func::Sqrt)]);
+        assert_eq!(v.error, Some("Invalid input for function"));
+    }
+
+    #[test]
+    fn an_error_clears_on_the_next_key() {
+        let v = view_after(&[Digit(1), Div, Digit(0), Equals, Digit(7)]);
+        assert_eq!((v.error, v.text.as_str()), (None, "7"));
+    }
+
+    #[test]
+    fn overflow_is_an_error_not_inf() {
+        let mut c = Calculator::new();
+        for k in [[Digit(9); 32].as_slice(), &[Mul], &[Digit(9); 32]].concat() {
+            c.press(k);
+        }
+        // Each `=` multiplies by 1e32 again, so this overflows an f64 within a dozen presses.
+        let mut error = None;
+        for _ in 0..12 {
+            c.press(Equals);
+            error = error.or(c.view().error);
+            if error.is_some() {
+                break;
+            }
+            assert!(!c.view().text.contains("inf") && !c.view().text.contains("NaN"));
+        }
+        assert_eq!(error, Some("Invalid input for function"));
+    }
+
+    #[test]
+    fn backspace_after_a_result_does_nothing() {
+        assert_eq!(run(&[Digit(2), Add, Digit(3), Equals, Back]), "5");
+    }
+
+    #[test]
+    fn the_pending_expression_is_shown() {
+        assert_eq!(view_after(&[Digit(5), Add]).expr, "5 +");
+        assert_eq!(view_after(&[Digit(5), Add, Digit(3), Equals]).expr, "");
     }
 }
