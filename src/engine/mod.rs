@@ -401,7 +401,6 @@ impl Calculator {
                 }
                 None => self.fail(INVALID),
             },
-            _ => {}
         }
     }
 

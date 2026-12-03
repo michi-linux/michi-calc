@@ -7,7 +7,6 @@ mod scientific;
 use std::process::Command;
 use std::sync::OnceLock;
 
-use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Render, SharedString,
     Size, StatefulInteractiveElement, Styled, Window, div, px, size,
