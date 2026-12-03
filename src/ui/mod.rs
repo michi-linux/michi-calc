@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use gpui::{
     AnyElement, ClipboardItem, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Pixels, Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div, px, size,
+    ParentElement, Pixels, Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div, px, size, svg,
 };
 
 pub use assets::Assets;
@@ -123,16 +123,33 @@ impl Calc {
         )
     }
 
-    fn mode_selector(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
-        let items = [
-            ("Standard", Key::SetMode(Mode::Standard), view.mode == Mode::Standard),
-            (
-                "Scientific",
-                Key::SetMode(Mode::Scientific),
-                view.mode == Mode::Scientific,
-            ),
-        ];
-        self.segmented(&items, cx)
+    /// One toggle that shows the current mode as an icon and switches to the other one when pressed.
+    fn mode_toggle(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
+        let p = &self.palette;
+        let (icon, other) = match view.mode {
+            Mode::Standard => (assets::MODE_STANDARD, Mode::Scientific),
+            Mode::Scientific => (assets::MODE_SCIENTIFIC, Mode::Standard),
+        };
+        div()
+            .flex()
+            .flex_row()
+            .child(
+                div()
+                    .id("mode-toggle")
+                    .size(px(40.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(10.))
+                    .bg(p.color("panel"))
+                    .border_1()
+                    .border_color(p.color("hairline"))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(p.color("card_hover")))
+                    .child(svg().path(icon).size(px(26.)).text_color(p.color("accent")))
+                    .on_click(cx.listener(move |this, _, window, cx| this.press(Key::SetMode(other), window, cx))),
+            )
+            .into_any_element()
     }
 
     fn display(&self, view: &View) -> AnyElement {
@@ -221,7 +238,7 @@ impl Render for Calc {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .children(self.warning_bar(cx))
-            .child(self.mode_selector(&view, cx))
+            .child(self.mode_toggle(&view, cx))
             .child(self.display(&view))
             .children(self.stats_bar(&view, cx))
             .child(self.keypad(&view, cx))
