@@ -179,22 +179,27 @@ impl Calculator {
     /// Whether `key` does anything right now; the UI dims the keys that are not.
     pub fn enabled(&self, key: Key) -> bool {
         let dec = self.base == Base::Dec;
+        let scientific = self.mode == Mode::Scientific;
         match key {
             Key::Digit(d) => u32::from(d) < self.base.radix(),
-            // These need a decimal value; Hex, Oct and Bin are integers only.
-            Key::Point
-            | Key::Exp
-            | Key::Percent
-            | Key::Pi
-            | Key::Dms
-            | Key::Fe
-            | Key::Fn(_)
-            | Key::Inv
-            | Key::Hyp
-            | Key::SetAngle(_) => dec,
-            Key::SetBase(_) => self.mode == Mode::Scientific,
-            Key::Sta => dec && self.mode == Mode::Scientific,
+            // Standard's own keys that need a decimal value; Hex, Oct and Bin are integers only.
+            Key::Point | Key::Percent | Key::Fn(Func::Sqrt | Func::Recip) => dec,
+            // Scientific's keys that need a decimal value.
+            Key::Exp | Key::Pi | Key::Dms | Key::Fe | Key::Fn(_) | Key::Inv | Key::Hyp | Key::SetAngle(_) => {
+                dec && scientific
+            }
+            Key::Sta => dec && scientific,
             Key::Ave | Key::Sum | Key::S | Key::Dat => dec && self.stats.is_some(),
+            Key::SetBase(_)
+            | Key::Open
+            | Key::Close
+            | Key::Mod
+            | Key::And
+            | Key::Or
+            | Key::Xor
+            | Key::Lsh
+            | Key::Not
+            | Key::Int => scientific,
             _ => true,
         }
     }
@@ -230,6 +235,11 @@ impl Calculator {
     /// Closes the statistics session and forgets its data.
     pub fn end_stats(&mut self) {
         self.stats = None;
+    }
+
+    /// Chooses the angle unit without a key press, so it can be set before the mode allows the key.
+    pub fn set_angle(&mut self, angle: Angle) {
+        self.angle = angle;
     }
 
     pub fn set_grouping(&mut self, on: bool) {
@@ -1304,5 +1314,48 @@ mod tests {
     fn other_keys_are_still_swallowed_while_an_error_shows() {
         let v = view_after(&[Digit(1), Div, Digit(0), Equals, Add]);
         assert_eq!((v.error, v.expr.as_str()), (None, ""));
+    }
+
+    #[test]
+    fn standard_leaves_the_scientific_keys_alone() {
+        let c = Calculator::new();
+        for k in [
+            Fn(Func::Sin),
+            Fn(Func::XPowY),
+            Fn(Func::Fact),
+            Pi,
+            Exp,
+            Dms,
+            Fe,
+            Inv,
+            Hyp,
+            Open,
+            Close,
+            Mod,
+            And,
+            Or,
+            Xor,
+            Lsh,
+            Not,
+            Int,
+            Sta,
+            SetBase(Base::Hex),
+            SetAngle(Angle::Radians),
+        ] {
+            assert!(!c.enabled(k), "{k:?}");
+        }
+        for k in [Digit(9), Point, Sign, Add, Sub, Mul, Div, Equals, Percent, Fn(Func::Sqrt), Fn(Func::Recip), Mr, Mplus] {
+            assert!(c.enabled(k), "{k:?}");
+        }
+        assert_eq!(run(&[Digit(9), Fn(Func::Sin)]), "9");
+        assert_eq!(run(&[Digit(5), Not]), "5");
+    }
+
+    #[test]
+    fn the_angle_chosen_before_scientific_is_kept() {
+        let mut c = Calculator::new();
+        c.set_angle(Angle::Radians);
+        c.press(SetMode(Mode::Scientific));
+        assert_eq!(c.view().angle, Angle::Radians);
     }
 }

@@ -29,8 +29,8 @@ impl Calc {
     pub fn new(config: &Config, palette: Palette, warning: Option<String>, cx: &mut Context<Self>) -> Self {
         let mut calc = Calculator::new();
         calc.set_grouping(config.digit_grouping);
+        calc.set_angle(config.angle_unit);
         calc.press(Key::SetMode(config.mode));
-        calc.press(Key::SetAngle(config.angle_unit));
         Calc { calc, palette, warning, focus: cx.focus_handle() }
     }
 
@@ -51,14 +51,18 @@ impl Calc {
                         cx.notify();
                     }
                 }
-                _ => {}
+                other => {
+                    if let Some(key) = keyboard::key_for(other, None, true) {
+                        self.press(key, window, cx);
+                    }
+                }
             }
             return;
         }
         if k.modifiers.alt {
             return;
         }
-        if let Some(key) = keyboard::key_for(&k.key, k.key_char.as_deref()) {
+        if let Some(key) = keyboard::key_for(&k.key, k.key_char.as_deref(), false) {
             self.press(key, window, cx);
         }
     }

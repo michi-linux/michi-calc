@@ -40,17 +40,36 @@ just install    # install under ~/.local: binary, desktop entry and icon
 
 ## Keyboard
 
+Every key can be pressed from the keyboard. The map is XP's, with `Ctrl` shortcuts for the rest.
+
 | Key | Does |
 | --- | --- |
 | `0`–`9`, `.` or `,` | digits and the decimal point |
-| `+` `-` `*` `/` `%` | operators |
-| `(` `)` | parentheses (Scientific) |
 | `A`–`F` | hex digits (Hex only) |
+| `+` `-` `*` `/` `%` | operators |
 | `Enter` or `=` | equals |
-| `Backspace` | remove the last digit |
-| `Delete` | CE, clear the entry |
-| `Esc` | C, clear everything |
+| `Backspace`, `Delete`, `Esc` | Backspace, CE, C |
+| `F9` | ± |
+| `@`, `r` | √, 1/x |
+| `Ctrl+L` `Ctrl+R` `Ctrl+M` `Ctrl+P` | MC, MR, MS, M+ |
 | `Ctrl+C` / `Ctrl+V` | copy the display / paste a number |
+| `Ctrl+1` / `Ctrl+2` | Standard / Scientific |
+
+In Scientific mode:
+
+| Key | Does |
+| --- | --- |
+| `(` `)` | parentheses |
+| `s` `o` `t` | sin, cos, tan |
+| `n` `l` | ln, log |
+| `y` `q` `#` `!` | x^y, x², x³, n! |
+| `p` `x` `m` `v` | π, Exp, dms, F-E |
+| `i` `h` | Inv, Hyp |
+| `:` `&` `\|` `^` `~` `<` `;` | Mod, And, Or, Xor, Not, Lsh, Int |
+| `F5` `F6` `F7` `F8` | Hex, Dec, Oct, Bin |
+| `F2` `F3` `F4` | Degrees, Radians, Grads |
+| `Ctrl+S` `Ctrl+D` | Sta, Dat |
+| `Ctrl+A` `Ctrl+T` `Ctrl+U` | Ave, Sum, s |
 
 ## Configuration
 
