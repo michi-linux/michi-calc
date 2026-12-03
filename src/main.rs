@@ -1,22 +1,29 @@
 mod config;
 mod engine;
 mod theme;
+mod ui;
 
-use gpui::{App, AppContext, Context, IntoElement, Render, Window, WindowOptions, div};
-
-struct Root;
-
-impl Render for Root {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-    }
-}
+use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
 fn main() {
-    gpui_platform::application().run(|cx: &mut App| {
-        cx.open_window(WindowOptions::default(), |window, cx| {
+    let (config, config_warning) = config::load();
+    let (palette, theme_warning) = theme::load(&config.theme, &config::config_dir().join("themes"));
+    let warning = match (config_warning, theme_warning) {
+        (Some(a), Some(b)) => Some(format!("{a}. {b}")),
+        (a, b) => a.or(b),
+    };
+
+    gpui_platform::application().run(move |cx: &mut App| {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(380.), px(560.)), cx))),
+            window_min_size: Some(size(px(340.), px(500.))),
+            titlebar: Some(TitlebarOptions { title: Some("Calculator".into()), ..Default::default() }),
+            app_id: Some("michi-calc".into()),
+            ..Default::default()
+        };
+        cx.open_window(options, move |window, cx| {
             window.set_window_title("Calculator");
-            cx.new(|_| Root)
+            cx.new(|_| ui::Calc::new(&config, palette, warning))
         })
         .expect("open window");
         cx.activate(true);
