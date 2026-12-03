@@ -116,6 +116,7 @@ pub struct View {
 #[derive(Debug, Clone, Copy)]
 enum Sym {
     Bin(Bin),
+    Open,
 }
 
 pub struct Calculator {
@@ -136,6 +137,8 @@ pub struct Calculator {
     /// True right after an operator was pressed, so the next operator replaces it.
     after_op: bool,
     expr: Vec<String>,
+    /// True right after `)`, whose group is already in `expr`.
+    closed: bool,
     error: Option<&'static str>,
 }
 
@@ -155,6 +158,7 @@ impl Calculator {
             last: None,
             after_op: false,
             expr: Vec::new(),
+            closed: false,
             error: None,
         }
     }
@@ -207,6 +211,15 @@ impl Calculator {
             Key::Sub => self.binary(Bin::Sub),
             Key::Mul => self.binary(Bin::Mul),
             Key::Div => self.binary(Bin::Div),
+            Key::Fn(Func::XPowY) => self.binary(if self.inv { Bin::Root } else { Bin::Pow }),
+            Key::Open => self.open(),
+            Key::Close => self.close(),
+            Key::SetMode(mode) => {
+                self.mode = mode;
+                if !self.ops.is_empty() {
+                    self.clear();
+                }
+            }
             Key::Equals => self.equals(),
             Key::Percent => {
                 self.cur = self.vals.last().map_or(0.0, |a| a * self.cur / 100.0);
@@ -232,6 +245,7 @@ impl Calculator {
         self.ops.clear();
         self.last = None;
         self.after_op = false;
+        self.closed = false;
         self.expr.clear();
         self.error = None;
     }
@@ -245,11 +259,13 @@ impl Calculator {
     fn settle(&mut self) {
         self.entry = None;
         self.after_op = false;
+        self.closed = false;
     }
 
     /// The buffer for the number being typed, starting a new one when the display shows a result.
     fn typing(&mut self) -> &mut String {
         self.after_op = false;
+        self.closed = false;
         self.entry.get_or_insert_with(|| "0".into())
     }
 
@@ -283,9 +299,16 @@ impl Calculator {
             }
             return;
         }
-        self.expr.push(self.show(self.cur));
+        if !std::mem::take(&mut self.closed) {
+            self.expr.push(self.show(self.cur));
+        }
         self.vals.push(self.cur);
-        while matches!(self.ops.last(), Some(Sym::Bin(_))) {
+        let mode = self.mode;
+        while let Some(&Sym::Bin(top)) = self.ops.last() {
+            let (held, new) = (top.prec(mode), op.prec(mode));
+            if held < new || (held == new && op.right_assoc(mode)) {
+                break;
+            }
             if let Err(message) = self.reduce() {
                 return self.fail(message);
             }
@@ -295,6 +318,33 @@ impl Calculator {
         self.cur = *self.vals.last().expect("operand");
         self.entry = None;
         self.after_op = true;
+    }
+
+    fn open(&mut self) {
+        if self.mode == Mode::Scientific && (self.after_op || self.ops.is_empty()) {
+            self.ops.push(Sym::Open);
+            self.expr.push("(".into());
+            self.entry = None;
+            self.after_op = true;
+        }
+    }
+
+    fn close(&mut self) {
+        if !self.ops.iter().any(|s| matches!(s, Sym::Open)) {
+            return;
+        }
+        self.expr.push(self.show(self.cur));
+        self.vals.push(self.cur);
+        while matches!(self.ops.last(), Some(Sym::Bin(_))) {
+            if let Err(message) = self.reduce() {
+                return self.fail(message);
+            }
+        }
+        self.ops.pop();
+        self.cur = self.vals.pop().expect("group value");
+        self.expr.push(")".into());
+        self.settle();
+        self.closed = true;
     }
 
     fn equals(&mut self) {
@@ -329,7 +379,7 @@ impl Calculator {
             expr: self.expr.join(" "),
             error: self.error,
             memory: false,
-            open_parens: 0,
+            open_parens: self.ops.iter().filter(|s| matches!(s, Sym::Open)).count(),
             inv: self.inv,
             hyp: self.hyp,
             base: self.base,
@@ -513,5 +563,67 @@ mod tests {
     fn the_pending_expression_is_shown() {
         assert_eq!(view_after(&[Digit(5), Add]).expr, "5 +");
         assert_eq!(view_after(&[Digit(5), Add, Digit(3), Equals]).expr, "");
+    }
+
+    fn sci(keys: &[Key]) -> View {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        for k in keys {
+            c.press(*k);
+        }
+        c.view()
+    }
+
+    #[test]
+    fn scientific_honours_operator_precedence() {
+        assert_eq!(sci(&[Digit(2), Add, Digit(3), Mul, Digit(4), Equals]).text, "14");
+        assert_eq!(sci(&[Digit(2), Mul, Digit(3), Add, Digit(4), Equals]).text, "10");
+    }
+
+    #[test]
+    fn power_binds_tighter_than_multiplication_and_is_right_associative() {
+        assert_eq!(sci(&[Digit(2), Mul, Digit(3), Fn(Func::XPowY), Digit(2), Equals]).text, "18");
+        assert_eq!(sci(&[Digit(2), Fn(Func::XPowY), Digit(3), Fn(Func::XPowY), Digit(2), Equals]).text, "512");
+    }
+
+    #[test]
+    fn parentheses_group() {
+        // Ignoring the parentheses would chain to 18; precedence alone would give 12.
+        let keys = [Digit(4), Add, Open, Digit(2), Add, Digit(3), Close, Mul, Digit(2), Equals];
+        assert_eq!(sci(&keys).text, "14");
+    }
+
+    #[test]
+    fn open_parentheses_are_counted() {
+        assert_eq!(sci(&[Open, Open, Digit(1)]).open_parens, 2);
+        assert_eq!(sci(&[Open, Open, Digit(1), Close]).open_parens, 1);
+    }
+
+    #[test]
+    fn close_without_open_is_ignored() {
+        assert_eq!(sci(&[Digit(5), Close]).text, "5");
+    }
+
+    #[test]
+    fn equals_closes_open_parentheses() {
+        let keys = [Digit(2), Mul, Open, Digit(3), Add, Digit(4), Equals];
+        assert_eq!(sci(&keys).text, "14");
+        assert_eq!(sci(&keys).open_parens, 0);
+    }
+
+    #[test]
+    fn standard_ignores_parentheses() {
+        assert_eq!(view_after(&[Open, Digit(5)]).open_parens, 0);
+    }
+
+    #[test]
+    fn switching_mode_keeps_a_lone_value_and_drops_a_pending_expression() {
+        let mut c = Calculator::new();
+        c.press(Digit(5));
+        c.press(SetMode(Mode::Scientific));
+        assert_eq!(c.view().text, "5");
+        c.press(Add);
+        c.press(SetMode(Mode::Standard));
+        assert_eq!((c.view().text.as_str(), c.view().expr.as_str()), ("0", ""));
     }
 }
