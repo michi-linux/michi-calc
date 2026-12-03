@@ -21,6 +21,8 @@ pub enum Mode {
 }
 
 #[derive(Debug, Clone)]
+// `name` and `mode` are part of the theme format; only the tests read them until a theme picker exists.
+#[cfg_attr(not(test), allow(dead_code))]
 pub struct Palette {
     pub name: String,
     pub mode: Mode,
@@ -96,12 +98,10 @@ fn resolve(raw: Raw) -> (Palette, Option<String>) {
     let mut colors = built_in().colors;
     let mut warnings = Vec::new();
     for (token, value) in raw.colors {
-        if !colors.contains_key(&token) {
-            warnings.push(format!("unknown token {token}"));
-        } else if let Some(c) = colour(&value) {
-            colors.insert(token, c);
-        } else {
-            warnings.push(format!("bad colour for {token}: {value}"));
+        match (colors.get_mut(&token), colour(&value)) {
+            (None, _) => warnings.push(format!("unknown token {token}")),
+            (Some(slot), Some(c)) => *slot = c,
+            (Some(_), None) => warnings.push(format!("bad colour for {token}: {value}")),
         }
     }
     let warning = (!warnings.is_empty()).then(|| format!("theme {}: {}", raw.name, warnings.join("; ")));
