@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+GenericName=Calculator
+Comment=Standard and Scientific calculator
+Exec=michi-calc
+Icon=michi-calc
+Terminal=false
+StartupNotify=true
+StartupWMClass=michi-calc
+Categories=Utility;Calculator;
+Keywords=calculator;math;scientific;hex;binary;

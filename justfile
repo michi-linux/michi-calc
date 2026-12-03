@@ -19,3 +19,10 @@ dev:
 # Run every test
 test:
     cargo test
+
+# Install for the current user under ~/.local
+install: build
+    install -Dm755 target/release/michi-calc ~/.local/bin/michi-calc
+    install -Dm644 dist/michi-calc.desktop ~/.local/share/applications/michi-calc.desktop
+    install -Dm644 assets/logo.svg ~/.local/share/icons/hicolor/scalable/apps/michi-calc.svg
+    install -Dm644 assets/logo-symbolic-white.svg ~/.local/share/icons/hicolor/symbolic/apps/michi-calc-symbolic.svg
