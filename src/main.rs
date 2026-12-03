@@ -3,7 +3,7 @@ mod engine;
 mod theme;
 mod ui;
 
-use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowDecorations, WindowOptions, px, size};
 
 fn main() {
     let (config, config_warning) = config::load();
@@ -28,6 +28,8 @@ fn main() {
                     ..Default::default()
                 }),
                 app_id: Some("michi-calc".into()),
+                // The compositor may promise a title bar and draw none; the app draws its own controls instead.
+                window_decorations: Some(WindowDecorations::Client),
                 ..Default::default()
             };
             cx.open_window(options, move |window, cx| {
