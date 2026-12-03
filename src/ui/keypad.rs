@@ -129,8 +129,10 @@ impl Calc {
             Fn(Func::Recip) => Some((assets::INVERSE, 28.)),
             _ => None,
         };
+        // An svg takes its own colour, not its parent's, so the disabled dimming is applied here.
+        let ink = if enabled { text } else { p.color("text_tertiary") };
         let glyph = match icon {
-            Some((path, size)) => svg().path(path).size(px(size)).into_any_element(),
+            Some((path, size)) => svg().path(path).size(px(size)).text_color(ink).into_any_element(),
             None => label.into_any_element(),
         };
         let base = div()
