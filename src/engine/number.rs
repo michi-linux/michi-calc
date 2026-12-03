@@ -78,6 +78,25 @@ pub fn format_int(value: i64, base: Base) -> String {
     }
 }
 
+/// A number pasted as text, read in `base`; `None` when it is not one. Spaces and `,` grouping are ignored.
+pub fn parse_text(text: &str, base: Base) -> Option<Num> {
+    let text: String = text.trim().chars().filter(|c| *c != ',').collect();
+    if base == Base::Dec {
+        // Only digits and number punctuation: Rust would also accept "inf" and "NaN".
+        if !text.chars().all(|c| c.is_ascii_digit() || ".-+eE".contains(c)) {
+            return None;
+        }
+        let f: f64 = text.parse().ok()?;
+        return f.is_finite().then(|| Num::from_f(f));
+    }
+    let (negative, digits) = text.strip_prefix('-').map_or((false, text.as_str()), |d| (true, d));
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(base.radix())) {
+        return None;
+    }
+    let value = u64::from_str_radix(digits, base.radix()).ok()? as i64;
+    Some(Num::from_i(if negative { value.wrapping_neg() } else { value }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -197,6 +197,29 @@ impl Calculator {
         }
     }
 
+    /// The display as plain text: no grouping, the typed digits as typed.
+    pub fn copy_text(&self) -> String {
+        if let Some(message) = self.error {
+            return message.into();
+        }
+        match (&self.entry, self.base) {
+            (Some(text), _) => text.clone(),
+            (None, Base::Dec) => number::format(self.cur.f, false, self.fe),
+            (None, base) => number::format_int(self.cur.i, base),
+        }
+    }
+
+    /// Takes `text` as the display value; `false` (and nothing changes) when it is not a number.
+    pub fn paste(&mut self, text: &str) -> bool {
+        let Some(value) = number::parse_text(text, self.base) else { return false };
+        if self.error.is_some() {
+            self.clear();
+        }
+        self.cur = value;
+        self.settle();
+        true
+    }
+
     /// The values entered with Dat, for the statistics panel.
     pub fn stats_data(&self) -> &[f64] {
         self.stats.as_ref().map_or(&[], Stats::data)
@@ -1113,5 +1136,92 @@ mod tests {
         c.press(SetMode(Mode::Scientific));
         c.press(SetBase(Base::Hex));
         assert!(!c.enabled(Sta));
+    }
+
+    fn pasted(text: &str) -> (bool, String) {
+        let mut c = Calculator::new();
+        let ok = c.paste(text);
+        (ok, c.view().text)
+    }
+
+    #[test]
+    fn copy_gives_the_display_without_grouping() {
+        let mut c = Calculator::new();
+        for d in [1, 2, 3, 4, 5, 6, 7] {
+            c.press(Digit(d));
+        }
+        assert_eq!(c.view().text, "1,234,567");
+        assert_eq!(c.copy_text(), "1234567");
+        c.press(Add);
+        c.press(Digit(1));
+        c.press(Equals);
+        assert_eq!(c.copy_text(), "1234568");
+    }
+
+    #[test]
+    fn copy_follows_the_base_and_keeps_a_typed_fraction() {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        c.press(SetBase(Base::Hex));
+        c.press(Digit(15));
+        assert_eq!(c.copy_text(), "F");
+        assert_eq!(run(&[Digit(1), Point, Digit(5), Digit(0)]), "1.50");
+    }
+
+    #[test]
+    fn paste_takes_a_number() {
+        assert_eq!(pasted("42"), (true, "42".into()));
+        assert_eq!(pasted("  12 "), (true, "12".into()));
+        assert_eq!(pasted("1,234.5"), (true, "1,234.5".into()));
+        assert_eq!(pasted("-5"), (true, "-5".into()));
+        assert_eq!(pasted("1e3"), (true, "1,000".into()));
+    }
+
+    #[test]
+    fn paste_ignores_anything_else() {
+        for junk in ["abc", "", "   ", "1e999", "inf", "NaN", ".", "-", "1.2.3", "12abc", "0x10"] {
+            assert_eq!(pasted(junk), (false, "0".into()), "{junk:?}");
+        }
+    }
+
+    #[test]
+    fn a_rejected_paste_leaves_the_calculation_alone() {
+        let mut c = Calculator::new();
+        c.press(Digit(7));
+        assert!(!c.paste("abc"));
+        assert_eq!(c.view().text, "7");
+    }
+
+    #[test]
+    fn a_pasted_number_is_an_operand() {
+        let mut c = Calculator::new();
+        c.press(Digit(5));
+        c.press(Add);
+        assert!(c.paste("3"));
+        c.press(Equals);
+        assert_eq!(c.view().text, "8");
+    }
+
+    #[test]
+    fn paste_reads_digits_in_the_current_base() {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        c.press(SetBase(Base::Hex));
+        assert!(c.paste("ff"));
+        assert_eq!(c.view().text, "FF");
+        assert!(!c.paste("xyz") && !c.paste("1.5"));
+        c.press(SetBase(Base::Bin));
+        assert!(!c.paste("12") && c.paste("101"));
+        assert_eq!(c.view().text, "101");
+    }
+
+    #[test]
+    fn paste_works_after_an_error() {
+        let mut c = Calculator::new();
+        for k in [Digit(1), Div, Digit(0), Equals] {
+            c.press(k);
+        }
+        assert!(c.paste("9"));
+        assert_eq!((c.view().text.as_str(), c.view().error), ("9", None));
     }
 }
