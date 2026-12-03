@@ -125,7 +125,7 @@ impl Calc {
         let glyph = if key == Back {
             svg()
                 .path(assets::BACKSPACE)
-                .size(px(34.))
+                .size(px(28.))
                 .text_color(text)
                 .into_any_element()
         } else {
