@@ -9,8 +9,9 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use gpui::{
-    AnyElement, ClipboardItem, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Pixels, Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div, px, size, svg,
+    AnyElement, AppContext, ClipboardItem, Context, FocusHandle, FontWeight, Hsla, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Pixels, Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div,
+    px, size, svg,
 };
 
 pub use assets::Assets;
@@ -147,6 +148,15 @@ impl Calc {
                     .cursor_pointer()
                     .hover(|s| s.bg(p.color("card_hover")))
                     .child(svg().path(icon).size(px(20.)).text_color(p.color("accent")))
+                    .tooltip({
+                        let tip = Tip {
+                            text: format!("Switch to {} mode", mode_name(other)).into(),
+                            fill: p.color("card"),
+                            ink: p.color("text"),
+                            edge: p.color("hairline"),
+                        };
+                        move |_, cx| cx.new(|_| tip.clone()).into()
+                    })
                     .on_click(cx.listener(move |this, _, window, cx| this.press(Key::SetMode(other), window, cx))),
             )
             .into_any_element()
@@ -219,6 +229,37 @@ impl Calc {
                     .child(text),
             )
             .into_any_element()
+    }
+}
+
+fn mode_name(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Standard => "Standard",
+        Mode::Scientific => "Scientific",
+    }
+}
+
+/// A tooltip: one line of text in the theme's colours.
+#[derive(Clone)]
+struct Tip {
+    text: SharedString,
+    fill: Hsla,
+    ink: Hsla,
+    edge: Hsla,
+}
+
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(self.edge)
+            .bg(self.fill)
+            .text_color(self.ink)
+            .text_size(px(12.))
+            .child(self.text.clone())
     }
 }
 
