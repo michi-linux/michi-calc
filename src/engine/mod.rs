@@ -125,6 +125,7 @@ pub struct Calculator {
     angle: Angle,
     inv: bool,
     hyp: bool,
+    fe: bool,
     grouping: bool,
     /// The number being typed; `None` once the display shows a computed value.
     entry: Option<String>,
@@ -150,6 +151,7 @@ impl Calculator {
             angle: Angle::Degrees,
             inv: false,
             hyp: false,
+            fe: false,
             grouping: true,
             entry: None,
             cur: 0.0,
@@ -211,7 +213,37 @@ impl Calculator {
             Key::Sub => self.binary(Bin::Sub),
             Key::Mul => self.binary(Bin::Mul),
             Key::Div => self.binary(Bin::Div),
-            Key::Fn(Func::XPowY) => self.binary(if self.inv { Bin::Root } else { Bin::Pow }),
+            Key::Inv => self.inv = !self.inv,
+            Key::Hyp => self.hyp = !self.hyp,
+            Key::SetAngle(angle) => self.angle = angle,
+            Key::Exp => {
+                let base = self.base;
+                entry::push_exp(self.typing(), base);
+                self.sync();
+            }
+            Key::Fe => {
+                self.fe = !self.fe;
+                self.settle();
+            }
+            Key::Pi => {
+                self.cur = if self.inv { std::f64::consts::TAU } else { std::f64::consts::PI };
+                self.settle();
+                self.reset_modifiers();
+            }
+            Key::Dms => {
+                self.cur = funcs::dms(self.cur, self.inv);
+                self.settle();
+                self.reset_modifiers();
+            }
+            Key::Int => {
+                self.cur = self.cur.trunc();
+                self.settle();
+            }
+            Key::Fn(Func::XPowY) => {
+                let op = if self.inv { Bin::Root } else { Bin::Pow };
+                self.reset_modifiers();
+                self.binary(op);
+            }
             Key::Open => self.open(),
             Key::Close => self.close(),
             Key::SetMode(mode) => {
@@ -230,6 +262,7 @@ impl Calculator {
                 Some(v) => {
                     self.cur = v;
                     self.settle();
+                    self.reset_modifiers();
                 }
                 None => self.fail(INVALID),
             },
@@ -246,8 +279,16 @@ impl Calculator {
         self.last = None;
         self.after_op = false;
         self.closed = false;
+        self.inv = false;
+        self.hyp = false;
         self.expr.clear();
         self.error = None;
+    }
+
+    /// Inv and Hyp apply to one function, then switch themselves off.
+    fn reset_modifiers(&mut self) {
+        self.inv = false;
+        self.hyp = false;
     }
 
     fn fail(&mut self, message: &'static str) {
@@ -277,7 +318,7 @@ impl Calculator {
     }
 
     fn show(&self, value: f64) -> String {
-        number::format(value, self.grouping, false)
+        number::format(value, self.grouping, self.fe)
     }
 
     /// Pops the top operator and folds it with its two operands.
@@ -625,5 +666,66 @@ mod tests {
         c.press(Add);
         c.press(SetMode(Mode::Standard));
         assert_eq!((c.view().text.as_str(), c.view().expr.as_str()), ("0", ""));
+    }
+
+    #[test]
+    fn sine_key_uses_degrees_by_default_and_errors_on_a_bad_input() {
+        assert_eq!(sci(&[Digit(9), Digit(0), Fn(Func::Sin)]).text, "1");
+        assert_eq!(sci(&[Digit(0), Fn(Func::Ln)]).error, Some("Invalid input for function"));
+        assert_eq!(sci(&[Digit(1), Sign, Fn(Func::Fact)]).error, Some("Invalid input for function"));
+    }
+
+    #[test]
+    fn inv_and_hyp_toggle_and_reset_after_one_function() {
+        let v = sci(&[Inv, Hyp]);
+        assert!((v.inv, v.hyp) == (true, true));
+        let v = sci(&[Inv, Hyp, Digit(1), Fn(Func::Sin)]);
+        assert!((v.inv, v.hyp) == (false, false));
+        let v = sci(&[Inv, Inv]);
+        assert!(!v.inv);
+    }
+
+    #[test]
+    fn inv_power_is_the_root() {
+        assert_eq!(sci(&[Digit(8), Inv, Fn(Func::XPowY), Digit(3), Equals]).text, "2");
+    }
+
+    #[test]
+    fn pi_and_its_inverse() {
+        assert_eq!(sci(&[Pi]).text, "3.14159265358979");
+        assert_eq!(sci(&[Inv, Pi]).text, "6.28318530717959");
+    }
+
+    #[test]
+    fn exp_enters_an_exponent() {
+        assert_eq!(sci(&[Digit(1), Exp, Digit(2)]).text, "1e+2");
+        assert_eq!(sci(&[Digit(1), Exp, Digit(2), Equals]).text, "100");
+        assert_eq!(sci(&[Digit(1), Exp, Sign, Digit(2), Equals]).text, "0.01");
+    }
+
+    #[test]
+    fn fe_toggles_exponent_display() {
+        let keys = [Digit(1), Digit(2), Digit(3), Digit(4), Digit(5)];
+        assert_eq!(sci(&[&keys[..], &[Fe]].concat()).text, "1.2345e+4");
+        assert_eq!(sci(&[&keys[..], &[Fe, Fe]].concat()).text, "12,345");
+    }
+
+    #[test]
+    fn dms_converts_between_degrees_and_degrees_minutes_seconds() {
+        assert_eq!(sci(&[Digit(1), Point, Digit(5), Dms]).text, "1.3");
+        assert_eq!(sci(&[Digit(1), Point, Digit(3), Inv, Dms]).text, "1.5");
+    }
+
+    #[test]
+    fn int_truncates_toward_zero() {
+        assert_eq!(sci(&[Digit(3), Point, Digit(7), Int]).text, "3");
+        assert_eq!(sci(&[Digit(3), Point, Digit(7), Sign, Int]).text, "-3");
+    }
+
+    #[test]
+    fn the_angle_unit_can_be_chosen() {
+        let v = sci(&[SetAngle(Angle::Grads)]);
+        assert_eq!(v.angle, Angle::Grads);
+        assert_eq!(sci(&[SetAngle(Angle::Grads), Digit(1), Digit(0), Digit(0), Fn(Func::Sin)]).text, "1");
     }
 }
