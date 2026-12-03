@@ -16,6 +16,10 @@ pub fn push_digit(text: &mut String, d: u8, base: Base) {
         *text = "-".into();
     }
     text.push(c);
+    // A non-decimal number is a 64-bit integer; a digit that would make it wider is dropped.
+    if base != Base::Dec && u64::from_str_radix(text, base.radix()).is_err() {
+        text.pop();
+    }
 }
 
 /// Starts or continues a fraction; only decimal numbers have one.
@@ -63,6 +67,11 @@ pub fn back(text: &mut String) {
 pub fn parse(text: &str) -> f64 {
     // A number whose exponent is still being typed ("1e+") counts as its mantissa.
     text.trim_end_matches(['e', '+', '-']).parse().unwrap_or(0.0)
+}
+
+/// The typed number of a non-decimal base as a 64-bit two's complement value.
+pub fn parse_int(text: &str, base: Base) -> i64 {
+    u64::from_str_radix(text, base.radix()).map_or(0, |u| u as i64)
 }
 
 /// The typed number as shown: thousands grouped, a trailing point or zeros kept.

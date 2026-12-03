@@ -1,3 +1,5 @@
+use super::Base;
+
 /// Formats `value` with 15 significant digits, optionally grouping thousands and forcing exponent form.
 pub fn format(value: f64, grouping: bool, sci: bool) -> String {
     if value == 0.0 {
@@ -39,6 +41,41 @@ fn group(int: &str) -> String {
         out.push(c);
     }
     out
+}
+
+/// A value in both views: the decimal one, and the 64-bit integer one that Hex, Oct and Bin (and the logic
+/// operators) use. Keeping both lets a 64-bit integer stay exact, which an `f64` alone cannot.
+#[derive(Debug, Clone, Copy)]
+pub struct Num {
+    pub f: f64,
+    pub i: i64,
+}
+
+impl Num {
+    pub const ZERO: Num = Num { f: 0.0, i: 0 };
+
+    pub fn from_f(f: f64) -> Num {
+        Num { f, i: wrap(f) }
+    }
+
+    pub fn from_i(i: i64) -> Num {
+        Num { f: i as f64, i }
+    }
+}
+
+/// The integer part of `f` as a 64-bit two's complement value; anything wider wraps.
+pub fn wrap(f: f64) -> i64 {
+    (f.trunc() as i128) as i64
+}
+
+/// `value` as the digits of a non-decimal base, negatives in two's complement.
+pub fn format_int(value: i64, base: Base) -> String {
+    match base {
+        Base::Hex => std::format!("{:X}", value as u64),
+        Base::Oct => std::format!("{:o}", value as u64),
+        Base::Bin => std::format!("{:b}", value as u64),
+        Base::Dec => value.to_string(),
+    }
 }
 
 #[cfg(test)]

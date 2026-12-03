@@ -4,6 +4,7 @@ pub mod funcs;
 pub mod number;
 
 use eval::{Bin, DIV_ZERO, INVALID};
+use number::Num;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Base {
@@ -130,11 +131,11 @@ pub struct Calculator {
     /// The number being typed; `None` once the display shows a computed value.
     entry: Option<String>,
     /// The value the display stands for; operators and `=` take their operand from here.
-    cur: f64,
-    vals: Vec<f64>,
+    cur: Num,
+    vals: Vec<Num>,
     ops: Vec<Sym>,
     /// The last operator and its right operand, which `=` repeats.
-    last: Option<(Bin, f64)>,
+    last: Option<(Bin, Num)>,
     /// True right after an operator was pressed, so the next operator replaces it.
     after_op: bool,
     expr: Vec<String>,
@@ -154,7 +155,7 @@ impl Calculator {
             fe: false,
             grouping: true,
             entry: None,
-            cur: 0.0,
+            cur: Num::ZERO,
             vals: Vec::new(),
             ops: Vec::new(),
             last: None,
@@ -162,6 +163,27 @@ impl Calculator {
             expr: Vec::new(),
             closed: false,
             error: None,
+        }
+    }
+
+    /// Whether `key` does anything right now; the UI dims the keys that are not.
+    pub fn enabled(&self, key: Key) -> bool {
+        let dec = self.base == Base::Dec;
+        match key {
+            Key::Digit(d) => u32::from(d) < self.base.radix(),
+            // These need a decimal value; Hex, Oct and Bin are integers only.
+            Key::Point
+            | Key::Exp
+            | Key::Percent
+            | Key::Pi
+            | Key::Dms
+            | Key::Fe
+            | Key::Fn(_)
+            | Key::Inv
+            | Key::Hyp
+            | Key::SetAngle(_) => dec,
+            Key::SetBase(_) => self.mode == Mode::Scientific,
+            _ => true,
         }
     }
 
@@ -176,6 +198,9 @@ impl Calculator {
                 return;
             }
         }
+        if !self.enabled(key) {
+            return;
+        }
         match key {
             Key::Digit(d) => {
                 let base = self.base;
@@ -187,13 +212,17 @@ impl Calculator {
                 entry::push_point(self.typing(), base);
                 self.sync();
             }
+            Key::Sign if self.base != Base::Dec => {
+                self.cur = Num::from_i(self.cur.i.wrapping_neg());
+                self.settle();
+            }
             Key::Sign => match self.entry.as_mut() {
                 Some(text) => {
                     entry::toggle_sign(text);
                     self.sync();
                 }
                 None => {
-                    self.cur = -self.cur;
+                    self.cur = Num::from_f(-self.cur.f);
                     self.after_op = false;
                 }
             },
@@ -213,6 +242,16 @@ impl Calculator {
             Key::Sub => self.binary(Bin::Sub),
             Key::Mul => self.binary(Bin::Mul),
             Key::Div => self.binary(Bin::Div),
+            Key::Mod => self.binary(Bin::Mod),
+            Key::And => self.binary(Bin::And),
+            Key::Or => self.binary(Bin::Or),
+            Key::Xor => self.binary(Bin::Xor),
+            Key::Lsh => self.binary(Bin::Lsh),
+            Key::Not => {
+                self.cur = Num::from_i(!self.cur.i);
+                self.settle();
+            }
+            Key::SetBase(base) => self.set_base(base),
             Key::Inv => self.inv = !self.inv,
             Key::Hyp => self.hyp = !self.hyp,
             Key::SetAngle(angle) => self.angle = angle,
@@ -226,17 +265,17 @@ impl Calculator {
                 self.settle();
             }
             Key::Pi => {
-                self.cur = if self.inv { std::f64::consts::TAU } else { std::f64::consts::PI };
+                self.cur = Num::from_f(if self.inv { std::f64::consts::TAU } else { std::f64::consts::PI });
                 self.settle();
                 self.reset_modifiers();
             }
             Key::Dms => {
-                self.cur = funcs::dms(self.cur, self.inv);
+                self.cur = Num::from_f(funcs::dms(self.cur.f, self.inv));
                 self.settle();
                 self.reset_modifiers();
             }
             Key::Int => {
-                self.cur = self.cur.trunc();
+                self.cur = Num::from_f(self.cur.f.trunc());
                 self.settle();
             }
             Key::Fn(Func::XPowY) => {
@@ -247,6 +286,9 @@ impl Calculator {
             Key::Open => self.open(),
             Key::Close => self.close(),
             Key::SetMode(mode) => {
+                if mode == Mode::Standard {
+                    self.set_base(Base::Dec);
+                }
                 self.mode = mode;
                 if !self.ops.is_empty() {
                     self.clear();
@@ -254,13 +296,13 @@ impl Calculator {
             }
             Key::Equals => self.equals(),
             Key::Percent => {
-                self.cur = self.vals.last().map_or(0.0, |a| a * self.cur / 100.0);
+                self.cur = Num::from_f(self.vals.last().map_or(0.0, |a| a.f * self.cur.f / 100.0));
                 self.settle();
             }
-            Key::Fn(Func::Recip) if self.cur == 0.0 => self.fail(DIV_ZERO),
-            Key::Fn(f) => match funcs::apply(f, self.cur, self.inv, self.hyp, self.angle) {
+            Key::Fn(Func::Recip) if self.cur.f == 0.0 => self.fail(DIV_ZERO),
+            Key::Fn(f) => match funcs::apply(f, self.cur.f, self.inv, self.hyp, self.angle) {
                 Some(v) => {
-                    self.cur = v;
+                    self.cur = Num::from_f(v);
                     self.settle();
                     self.reset_modifiers();
                 }
@@ -273,7 +315,7 @@ impl Calculator {
     /// Forgets the calculation in progress; settings stay.
     fn clear(&mut self) {
         self.entry = None;
-        self.cur = 0.0;
+        self.cur = Num::ZERO;
         self.vals.clear();
         self.ops.clear();
         self.last = None;
@@ -313,12 +355,36 @@ impl Calculator {
     /// Keeps `cur` equal to what is typed.
     fn sync(&mut self) {
         if let Some(text) = &self.entry {
-            self.cur = entry::parse(text);
+            self.cur = match self.base {
+                Base::Dec => Num::from_f(entry::parse(text)),
+                base => Num::from_i(entry::parse_int(text, base)),
+            };
         }
     }
 
-    fn show(&self, value: f64) -> String {
-        number::format(value, self.grouping, self.fe)
+    fn show(&self, value: Num) -> String {
+        match self.base {
+            Base::Dec => number::format(value.f, self.grouping, self.fe),
+            base => number::format_int(value.i, base),
+        }
+    }
+
+    /// Re-reads the value in another base; going to a non-decimal base drops the fraction.
+    fn set_base(&mut self, base: Base) {
+        if self.entry.is_some() {
+            self.settle();
+        }
+        self.base = base;
+        if base != Base::Dec {
+            self.cur = Num::from_i(self.cur.i);
+            for v in &mut self.vals {
+                *v = Num::from_i(v.i);
+            }
+            if let Some((_, rhs)) = &mut self.last {
+                *rhs = Num::from_i(rhs.i);
+            }
+        }
+        self.reset_modifiers();
     }
 
     /// Pops the top operator and folds it with its two operands.
@@ -326,7 +392,7 @@ impl Calculator {
         let Some(Sym::Bin(op)) = self.ops.pop() else { return Ok(()) };
         let b = self.vals.pop().expect("right operand");
         let a = self.vals.pop().expect("left operand");
-        self.vals.push(op.apply(a, b)?);
+        self.vals.push(op.apply(a, b, self.base)?);
         self.last = Some((op, b));
         Ok(())
     }
@@ -391,7 +457,7 @@ impl Calculator {
     fn equals(&mut self) {
         if self.ops.is_empty() {
             if let Some((op, rhs)) = self.last {
-                match op.apply(self.cur, rhs) {
+                match op.apply(self.cur, rhs, self.base) {
                     Ok(v) => self.cur = v,
                     Err(message) => return self.fail(message),
                 }
@@ -412,7 +478,7 @@ impl Calculator {
 
     pub fn view(&self) -> View {
         let text = match &self.entry {
-            Some(text) => entry::show(text, self.grouping),
+            Some(text) => entry::show(text, self.grouping && self.base == Base::Dec),
             None => self.show(self.cur),
         };
         View {
@@ -727,5 +793,139 @@ mod tests {
         let v = sci(&[SetAngle(Angle::Grads)]);
         assert_eq!(v.angle, Angle::Grads);
         assert_eq!(sci(&[SetAngle(Angle::Grads), Digit(1), Digit(0), Digit(0), Fn(Func::Sin)]).text, "1");
+    }
+
+    fn hex(keys: &[Key]) -> View {
+        sci(&[&[SetBase(Base::Hex)][..], keys].concat())
+    }
+
+    fn f() -> Key {
+        Digit(15)
+    }
+
+    #[test]
+    fn hex_arithmetic() {
+        assert_eq!(hex(&[f(), f(), Add, Digit(1), Equals]).text, "100");
+    }
+
+    #[test]
+    fn digits_are_enabled_per_base() {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        assert!(!c.enabled(Digit(10)));
+        c.press(SetBase(Base::Hex));
+        assert!(c.enabled(Digit(10)) && c.enabled(Digit(15)));
+        c.press(SetBase(Base::Oct));
+        assert!(c.enabled(Digit(7)) && !c.enabled(Digit(8)));
+        c.press(SetBase(Base::Bin));
+        assert!(c.enabled(Digit(1)) && !c.enabled(Digit(2)));
+    }
+
+    #[test]
+    fn decimal_only_keys_are_disabled_outside_decimal() {
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        assert!(c.enabled(Fn(Func::Sin)) && c.enabled(SetAngle(Angle::Radians)) && c.enabled(Point));
+        c.press(SetBase(Base::Hex));
+        for k in [Fn(Func::Sin), Fn(Func::Ln), Pi, Exp, Dms, Point, Percent, SetAngle(Angle::Radians), Inv, Hyp] {
+            assert!(!c.enabled(k), "{k:?}");
+        }
+        for k in [Add, Mod, And, Or, Xor, Not, Lsh, Int, Open, Close, Sign, Equals, Back, Ce, C, Mr] {
+            assert!(c.enabled(k), "{k:?}");
+        }
+    }
+
+    #[test]
+    fn a_disabled_key_does_nothing() {
+        assert_eq!(sci(&[SetBase(Base::Oct), Digit(8)]).text, "0");
+        assert_eq!(hex(&[Digit(1), Fn(Func::Sin)]).text, "1");
+    }
+
+    #[test]
+    fn switching_base_converts_the_value() {
+        assert_eq!(sci(&[Digit(2), Digit(5), Digit(5), SetBase(Base::Hex)]).text, "FF");
+        assert_eq!(sci(&[Digit(2), Digit(5), Digit(5), SetBase(Base::Hex), SetBase(Base::Dec)]).text, "255");
+        assert_eq!(sci(&[Digit(5), SetBase(Base::Bin)]).text, "101");
+        assert_eq!(sci(&[Digit(8), SetBase(Base::Oct)]).text, "10");
+    }
+
+    #[test]
+    fn negatives_show_as_twos_complement() {
+        assert_eq!(sci(&[Digit(1), Sign, SetBase(Base::Hex)]).text, "FFFFFFFFFFFFFFFF");
+        assert_eq!(hex(&[Digit(5), Sign]).text, "FFFFFFFFFFFFFFFB");
+        let v = sci(&[Digit(1), Sign, SetBase(Base::Hex), SetBase(Base::Dec)]);
+        assert_eq!(v.text, "-1");
+    }
+
+    #[test]
+    fn a_fraction_is_truncated_on_the_way_to_another_base() {
+        assert_eq!(sci(&[Digit(3), Point, Digit(7), SetBase(Base::Bin)]).text, "11");
+        let v = sci(&[Digit(3), Point, Digit(7), SetBase(Base::Bin), SetBase(Base::Dec)]);
+        assert_eq!(v.text, "3");
+    }
+
+    #[test]
+    fn a_value_past_64_bits_wraps_without_panicking() {
+        let v = sci(&[[Digit(9); 20].as_slice(), &[SetBase(Base::Hex)]].concat());
+        assert!(v.text.len() <= 16 && v.error.is_none());
+    }
+
+    #[test]
+    fn the_full_64_bit_range_is_exact() {
+        let max = [[Digit(7)].as_slice(), &[f(); 15]].concat();
+        assert_eq!(hex(&max).text, "7FFFFFFFFFFFFFFF");
+        assert_eq!(hex(&[&max[..], &[Add, Digit(1), Equals]].concat()).text, "8000000000000000");
+        assert_eq!(hex(&[f(); 16]).text, "FFFFFFFFFFFFFFFF");
+        assert_eq!(hex(&[&[f(); 16][..], &[Add, Digit(1), Equals]].concat()).text, "0");
+    }
+
+    #[test]
+    fn a_digit_past_64_bits_is_ignored() {
+        assert_eq!(hex(&[f(); 17]).text, "FFFFFFFFFFFFFFFF");
+        assert_eq!(sci(&[SetBase(Base::Bin), Digit(1), Digit(1)]).text, "11");
+    }
+
+    #[test]
+    fn integer_division_truncates_and_zero_is_an_error() {
+        assert_eq!(hex(&[Digit(7), Div, Digit(2), Equals]).text, "3");
+        assert_eq!(hex(&[Digit(7), Div, Digit(0), Equals]).error, Some("Cannot divide by zero"));
+    }
+
+    #[test]
+    fn logic_operators() {
+        assert_eq!(sci(&[Digit(1), Lsh, Digit(3), Equals]).text, "8");
+        assert_eq!(sci(&[Digit(7), Mod, Digit(3), Equals]).text, "1");
+        assert_eq!(sci(&[Digit(1), Digit(2), And, Digit(1), Digit(0), Equals]).text, "8");
+        assert_eq!(sci(&[Digit(1), Digit(2), Or, Digit(3), Equals]).text, "15");
+        assert_eq!(sci(&[Digit(1), Digit(2), Xor, Digit(1), Digit(0), Equals]).text, "6");
+        assert_eq!(sci(&[Digit(0), Not]).text, "-1");
+        assert_eq!(sci(&[Digit(5), Not]).text, "-6");
+    }
+
+    #[test]
+    fn logic_operators_work_on_the_integer_part() {
+        assert_eq!(sci(&[Digit(7), Point, Digit(5), Mod, Digit(2), Equals]).text, "1");
+        assert_eq!(sci(&[Digit(3), Point, Digit(9), Int]).text, "3");
+    }
+
+    #[test]
+    fn mod_by_zero_is_an_error() {
+        assert_eq!(sci(&[Digit(7), Mod, Digit(0), Equals]).error, Some("Cannot divide by zero"));
+    }
+
+    #[test]
+    fn logic_precedence_sits_below_arithmetic() {
+        assert_eq!(sci(&[Digit(2), Add, Digit(3), Lsh, Digit(1), Equals]).text, "10");
+        assert_eq!(sci(&[Digit(1), Or, Digit(6), And, Digit(3), Equals]).text, "3");
+    }
+
+    #[test]
+    fn base_selection_needs_scientific_and_standard_returns_to_decimal() {
+        assert_eq!(view_after(&[SetBase(Base::Hex)]).base, Base::Dec);
+        let mut c = Calculator::new();
+        c.press(SetMode(Mode::Scientific));
+        c.press(SetBase(Base::Hex));
+        c.press(SetMode(Mode::Standard));
+        assert_eq!(c.view().base, Base::Dec);
     }
 }
