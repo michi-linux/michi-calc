@@ -16,8 +16,13 @@ pub fn push_digit(text: &mut String, d: u8, base: Base) {
         *text = "-".into();
     }
     text.push(c);
-    // A non-decimal number is a 64-bit integer; a digit that would make it wider is dropped.
-    if base != Base::Dec && u64::from_str_radix(text, base.radix()).is_err() {
+    // A non-decimal number is a 64-bit integer, and a decimal one must stay a finite f64 (1e+999 is not one);
+    // a digit that would break that is dropped.
+    let fits = match base {
+        Base::Dec => parse(text).is_finite(),
+        _ => u64::from_str_radix(text, base.radix()).is_ok(),
+    };
+    if !fits {
         text.pop();
     }
 }

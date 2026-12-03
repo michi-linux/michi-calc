@@ -311,7 +311,7 @@ impl Calculator {
                     (_, false) => stats.std_sample(),
                     (_, true) => stats.std_pop(),
                 };
-                match result {
+                match result.filter(|v| v.is_finite()) {
                     Some(v) => {
                         self.cur = Num::from_f(v);
                         self.settle();
@@ -389,8 +389,13 @@ impl Calculator {
             }
             Key::Equals => self.equals(),
             Key::Percent => {
-                self.cur = Num::from_f(self.vals.last().map_or(0.0, |a| a.f * self.cur.f / 100.0));
-                self.settle();
+                let share = self.vals.last().map_or(0.0, |a| a.f * self.cur.f / 100.0);
+                if share.is_finite() {
+                    self.cur = Num::from_f(share);
+                    self.settle();
+                } else {
+                    self.fail(INVALID);
+                }
             }
             Key::Fn(Func::Recip) if self.cur.f == 0.0 => self.fail(DIV_ZERO),
             Key::Fn(f) => match funcs::apply(f, self.cur.f, self.inv, self.hyp, self.angle) {
@@ -1224,5 +1229,38 @@ mod tests {
         }
         assert!(c.paste("9"));
         assert_eq!((c.view().text.as_str(), c.view().error), ("9", None));
+    }
+
+    #[test]
+    fn a_typed_exponent_that_overflows_is_not_accepted() {
+        assert_eq!(sci(&[Digit(1), Exp, Digit(9), Digit(9), Digit(9)]).text, "1e+99");
+        let v = sci(&[Digit(1), Exp, Digit(9), Digit(9), Digit(9), Equals]);
+        assert_eq!((v.text.as_str(), v.error), ("1e+99", None));
+        assert_eq!(sci(&[Digit(5), Exp, Digit(3), Digit(0), Digit(8)]).text, "5e+30");
+    }
+
+    #[test]
+    fn percent_that_overflows_is_an_error() {
+        let mut keys = [Digit(9); 32].to_vec();
+        keys.push(Mul);
+        keys.extend([Digit(9); 32]);
+        keys.extend([Equals; 6]);
+        keys.extend([Mul, Percent]);
+        let v = view_after(&keys);
+        assert_eq!(v.error, Some("Invalid input for function"));
+        assert!(!v.text.contains("inf") && !v.text.contains("NaN"));
+    }
+
+    #[test]
+    fn a_statistic_that_overflows_is_an_error() {
+        let big = [Digit(1), Exp, Digit(3), Digit(0), Digit(8), Dat];
+        let keys = [&[Sta][..], &big, &big, &[Sum]].concat();
+        assert_eq!(sci(&keys).error, Some("Invalid input for function"));
+    }
+
+    #[test]
+    fn memory_and_int_never_carry_an_infinity() {
+        let v = sci(&[Digit(1), Exp, Digit(9), Digit(9), Digit(9), Ms, C, Mr, Int]);
+        assert!(v.error.is_none() && !v.text.contains("inf"));
     }
 }

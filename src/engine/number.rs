@@ -2,7 +2,8 @@ use super::Base;
 
 /// Formats `value` with 15 significant digits, optionally grouping thousands and forcing exponent form.
 pub fn format(value: f64, grouping: bool, sci: bool) -> String {
-    if value == 0.0 {
+    // The engine never stores a non-finite value; this keeps a mistake there from becoming a panic below.
+    if value == 0.0 || !value.is_finite() {
         return "0".into();
     }
     let sign = if value < 0.0 { "-" } else { "" };
@@ -134,6 +135,13 @@ mod tests {
     #[test]
     fn one_third_keeps_fifteen_significant_digits() {
         assert_eq!(format(1.0 / 3.0, true, false), "0.333333333333333");
+    }
+
+    #[test]
+    fn non_finite_values_do_not_panic() {
+        for v in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+            assert_eq!(format(v, true, false), "0");
+        }
     }
 
     #[test]
