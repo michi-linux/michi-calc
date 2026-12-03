@@ -67,18 +67,38 @@ const STANDARD: [Row; 4] = [
 impl Calc {
     pub(super) fn keypad(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
         match view.mode {
-            Mode::Standard => self.standard(cx),
+            Mode::Standard => self.standard(view, cx),
             Mode::Scientific => self.scientific(view, cx),
         }
     }
 
-    fn standard(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// XP's Standard layout: the memory keys in a column on the left under the memory indicator, and beside them
+    /// Backspace, CE and C over the five-column grid of digits and operators.
+    fn standard(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
+        let p = &self.palette;
+        let side = |cell: AnyElement| div().flex().w(px(64.)).child(cell);
+        let indicator = div()
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(8.))
+            .border_1()
+            .border_color(p.color("hairline"))
+            .bg(p.color("panel"))
+            .text_size(px(14.))
+            .text_color(p.color("accent"))
+            .child(if view.memory { "M" } else { "" })
+            .into_any_element();
+        let line = || div().flex().flex_row().gap(px(6.)).flex_1();
         let mut pad = div().flex().flex_col().gap(px(6.)).flex_1();
-        pad = pad
-            .child(self.key_row(MEMORY, cx).h(px(34.)))
-            .child(self.key_row(CLEAR, cx).h(px(40.)));
-        for row in STANDARD {
-            pad = pad.child(self.key_row(row, cx).h(px(54.)));
+        pad = pad.child(line().child(side(indicator)).child(self.key_row(CLEAR, cx).flex_1()));
+        for (&(label, key, kind), row) in MEMORY.iter().zip(STANDARD) {
+            pad = pad.child(
+                line()
+                    .child(side(self.key(label, key, kind, cx)))
+                    .child(self.key_row(row, cx).flex_1()),
+            );
         }
         pad.into_any_element()
     }

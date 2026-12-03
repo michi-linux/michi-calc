@@ -161,12 +161,13 @@ impl Calc {
                     .h(px(18.))
                     .text_size(px(12.))
                     .text_color(p.color("text_secondary"))
-                    .child(
-                        div()
-                            .w(px(18.))
-                            .text_color(p.color("accent"))
-                            .child(if view.memory { "M" } else { "" }),
-                    )
+                    .child(div().w(px(18.)).text_color(p.color("accent")).child(
+                        if view.memory && view.mode == Mode::Scientific {
+                            "M"
+                        } else {
+                            ""
+                        },
+                    ))
                     .child(
                         div()
                             .w(px(30.))
