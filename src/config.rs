@@ -23,6 +23,7 @@ impl Default for Config {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Raw {
     theme: Option<String>,
     mode: Option<Mode>,
@@ -155,5 +156,12 @@ mod tests {
         assert_eq!(dir_from(None, some("/h")), PathBuf::from("/h/.config/michi-calc"));
         assert_eq!(dir_from(some(""), some("/h")), PathBuf::from("/h/.config/michi-calc"));
         assert_eq!(dir_from(some("relative"), some("/h")), PathBuf::from("/h/.config/michi-calc"));
+    }
+
+    #[test]
+    fn a_misspelled_key_gives_the_defaults_and_a_warning() {
+        let (c, warning) = load_from(&file("typo", "digit_groupng = false\n"));
+        assert_eq!(c, defaults());
+        assert!(warning.unwrap().contains("digit_groupng"));
     }
 }

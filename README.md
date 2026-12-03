@@ -83,7 +83,7 @@ digit_grouping = true       # 1,234,567 or 1234567
 angle_unit = "degrees"      # "degrees", "radians" or "grads"
 ```
 
-A missing file means the defaults. A file that cannot be read, or a value that is not allowed, also gives the
+A missing file means the defaults. A file that cannot be read, a value that is not allowed or a key it does not know also gives the
 defaults, and the window shows why; the calculator always starts.
 
 ### Themes
