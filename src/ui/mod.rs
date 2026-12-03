@@ -8,8 +8,8 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Render, SharedString,
-    Size, StatefulInteractiveElement, Styled, Window, div, px, size,
+    AnyElement, ClipboardItem, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, Pixels, Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div, px, size,
 };
 
 use crate::config::Config;
@@ -21,15 +21,46 @@ pub struct Calc {
     palette: Palette,
     /// Why the config or theme could not be used, shown until dismissed.
     warning: Option<String>,
+    /// Keeps the keyboard working: the window's keys are read from here.
+    focus: FocusHandle,
 }
 
 impl Calc {
-    pub fn new(config: &Config, palette: Palette, warning: Option<String>) -> Self {
+    pub fn new(config: &Config, palette: Palette, warning: Option<String>, cx: &mut Context<Self>) -> Self {
         let mut calc = Calculator::new();
         calc.set_grouping(config.digit_grouping);
         calc.press(Key::SetMode(config.mode));
         calc.press(Key::SetAngle(config.angle_unit));
-        Calc { calc, palette, warning }
+        Calc { calc, palette, warning, focus: cx.focus_handle() }
+    }
+
+    pub fn focus_handle(&self) -> FocusHandle {
+        self.focus.clone()
+    }
+
+    /// Ctrl+C and Ctrl+V copy and paste the display; any other key that has a calculator key presses it.
+    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &event.keystroke;
+        if k.modifiers.secondary() {
+            match k.key.as_str() {
+                "c" => cx.write_to_clipboard(ClipboardItem::new_string(self.calc.copy_text())),
+                "v" => {
+                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+                        && self.calc.paste(&text)
+                    {
+                        cx.notify();
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        if k.modifiers.alt {
+            return;
+        }
+        if let Some(key) = keyboard::key_for(&k.key, k.key_char.as_deref()) {
+            self.press(key, window, cx);
+        }
     }
 
     /// Presses `key`; switching mode also resizes the window to fit the other keypad.
@@ -38,6 +69,8 @@ impl Calc {
         if let Key::SetMode(mode) = key {
             window.resize(window_size(mode));
         }
+        // Clicking a key must not take the keyboard away.
+        self.focus.focus(window, cx);
         cx.notify();
     }
 
@@ -149,6 +182,8 @@ impl Render for Calc {
             .bg(p.color("window"))
             .text_color(p.color("text"))
             .font_family(system_sans())
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
             .children(self.warning_bar(cx))
             .child(self.mode_selector(&view, cx))
             .child(self.display(&view))

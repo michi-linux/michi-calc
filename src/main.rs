@@ -23,7 +23,10 @@ fn main() {
         };
         cx.open_window(options, move |window, cx| {
             window.set_window_title("Calculator");
-            cx.new(|_| ui::Calc::new(&config, palette, warning))
+            let calc = cx.new(|cx| ui::Calc::new(&config, palette, warning, cx));
+            let focus = calc.read(cx).focus_handle();
+            focus.focus(window, cx);
+            calc
         })
         .expect("open window");
         cx.activate(true);
