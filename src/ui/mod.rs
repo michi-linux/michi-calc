@@ -124,12 +124,12 @@ impl Calc {
         )
     }
 
-    /// One toggle that shows the current mode as an icon and switches to the other one when pressed.
+    /// One toggle that shows the icon of the mode it switches to, as its tooltip says.
     fn mode_toggle(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
         let p = &self.palette;
         let (icon, other) = match view.mode {
-            Mode::Standard => (assets::MODE_STANDARD, Mode::Scientific),
-            Mode::Scientific => (assets::MODE_SCIENTIFIC, Mode::Standard),
+            Mode::Standard => (assets::MODE_SCIENTIFIC, Mode::Scientific),
+            Mode::Scientific => (assets::MODE_STANDARD, Mode::Standard),
         };
         div()
             .flex()
