@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.michilinux.MichiCalc</id>
+  <name>Michi Calc</name>
+  <summary>Standard and Scientific calculator</summary>
+  <developer id="io.github.michilinux">
+    <name>Michi Linux</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <launchable type="desktop-id">io.github.michilinux.MichiCalc.desktop</launchable>
+  <description>
+    <p>
+      A desktop calculator whose functions and key layout follow the calculator that shipped with Windows XP, in a
+      modern interface themed with Michi Carbonfox.
+    </p>
+    <p>Standard mode has memory, percent, square root and reciprocal, and chains operations as XP did.</p>
+    <p>
+      Scientific mode adds operator precedence and parentheses, trigonometry in degrees, radians or grads, logarithms
+      and powers, Hex, Dec, Oct and Bin with logic operators, and statistics.
+    </p>
+    <p>
+      Every key works from the keyboard, and the display copies and pastes. Themes are plain TOML files. It draws on
+      the CPU, so it needs no GPU drivers and stays small.
+    </p>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/michilinux/michi-calc/main/docs/screenshots/standard.png</image>
+      <caption>Standard mode</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/michilinux/michi-calc/main/docs/screenshots/scientific.png</image>
+      <caption>Scientific mode</caption>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/michilinux/michi-calc</url>
+  <url type="bugtracker">https://github.com/michilinux/michi-calc/issues</url>
+  <url type="vcs-browser">https://github.com/michilinux/michi-calc</url>
+  <categories>
+    <category>Utility</category>
+    <category>Calculator</category>
+  </categories>
+  <provides>
+    <binary>michi-calc</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">340</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-04"/>
+  </releases>
+</component>

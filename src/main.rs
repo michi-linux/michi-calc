@@ -32,7 +32,7 @@ fn main() -> iced::Result {
         // No compositor decorations: the window draws its own bar, which also drags it.
         decorations: false,
         platform_specific: window::settings::PlatformSpecific {
-            application_id: "michi-calc".into(),
+            application_id: "io.github.michilinux.MichiCalc".into(),
             ..Default::default()
         },
         ..Default::default()
