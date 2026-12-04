@@ -141,7 +141,14 @@ impl Calc {
         if after == before {
             return Task::none();
         }
-        window::oldest().and_then(move |id| window::resize(id, window_size(after)))
+        // The minimum first, so the new size is never clamped by the old mode's. The compositor has the last word
+        // on the size: a tiling layout sizes the window itself, and winit ignores a resize on a tiled window.
+        window::oldest().and_then(move |id| {
+            Task::batch([
+                window::set_min_size(id, Some(min_size(after))),
+                window::resize(id, window_size(after)),
+            ])
+        })
     }
 
     pub fn view(&self) -> Element<'_, Message> {
@@ -342,8 +349,12 @@ pub fn window_size(mode: Mode) -> Size {
     }
 }
 
-pub fn min_size() -> Size {
-    Size::new(340., 500.)
+/// The smallest window each mode's keypad fits in.
+pub fn min_size(mode: Mode) -> Size {
+    match mode {
+        Mode::Standard => Size::new(340., 500.),
+        Mode::Scientific => Size::new(720., 560.),
+    }
 }
 
 /// The desktop's default sans family, as fontconfig resolves it. iced's generic sans-serif is not always the
