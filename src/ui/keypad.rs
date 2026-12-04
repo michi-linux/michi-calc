@@ -5,7 +5,7 @@ use iced::widget::{button, column, container, row, text};
 use iced::{Element, Length, Pixels};
 
 use super::assets::{self, Icon};
-use super::{Calc, Message, boxed, weight};
+use super::{Calc, Message, boxed, over, weight};
 use crate::engine::{Func, Key, Mode, View};
 
 /// How a key is drawn.
@@ -126,7 +126,7 @@ impl Calc {
         );
         // Backspace and 1/x are icons; every other key is its label.
         let scientific = self.calc.view().mode == Mode::Scientific;
-        let shown = if enabled { ink } else { dim };
+        let shown = over(if enabled { ink } else { dim }, if enabled { fill } else { panel });
         let glyph: Element<'static, Message> = match key {
             Back => assets::icon(Icon::Backspace, if scientific { 28. } else { 34. }, shown),
             Fn(Func::Recip) => assets::icon(Icon::Inverse, 28., shown),

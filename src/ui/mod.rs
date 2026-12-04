@@ -9,7 +9,7 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use iced::font::Weight;
-use iced::widget::{Space, button, column, container, mouse_area, row, text, tooltip};
+use iced::widget::{button, column, container, row, text, tooltip};
 use iced::{
     Alignment, Border, Color, Element, Font, Length, Size, Subscription, Task, Theme, clipboard, keyboard as kb, window,
 };
@@ -40,8 +40,6 @@ pub enum Message {
     Pasted(Option<String>),
     DismissWarning,
     EndStats,
-    Drag,
-    Close,
 }
 
 impl Calc {
@@ -75,9 +73,17 @@ impl Calc {
     pub fn subscription(&self) -> Subscription<Message> {
         kb::listen().filter_map(|event| match event {
             kb::Event::KeyPressed {
-                key, modifiers, text, ..
+                key,
+                modified_key,
+                modifiers,
+                text,
+                ..
             } => Some(Message::KeyDown {
-                name: keyboard::name(&key)?,
+                // The key with Shift and NumLock applied first: the numeric keypad's 7 is Home without them.
+                // A key with no name still goes on, since the text it typed may be a calculator key.
+                name: keyboard::name(&modified_key)
+                    .or_else(|| keyboard::name(&key))
+                    .unwrap_or_default(),
                 text: text.map(|t| t.to_string()),
                 ctrl: modifiers.command(),
                 alt: modifiers.alt(),
@@ -104,8 +110,6 @@ impl Calc {
                 self.calc.end_stats();
                 Task::none()
             }
-            Message::Drag => window::oldest().and_then(window::drag),
-            Message::Close => window::oldest().and_then(window::close),
         }
     }
 
@@ -193,27 +197,9 @@ impl Calc {
         )
     }
 
-    /// The top row: the mode toggle, then a drag area and a close button standing in for the title bar the
-    /// window does not have.
+    /// The top row: the mode toggle. The title bar and its close button belong to the compositor.
     fn top_bar(&self, view: &View) -> Element<'static, Message> {
-        let p = &self.palette;
-        let hover = p.color("card_hover");
-        let close = button(container(assets::icon(Icon::Close, 20., p.color("text_secondary"))).center(32.))
-            .padding(0)
-            .on_press(Message::Close)
-            .style(move |_, status| button::Style {
-                background: (status != button::Status::Active).then(|| hover.into()),
-                border: iced::border::rounded(10),
-                ..button::Style::default()
-            });
-        row![
-            self.mode_toggle(view),
-            mouse_area(Space::new().width(Length::Fill).height(32.)).on_press(Message::Drag),
-            close,
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center)
-        .into()
+        self.mode_toggle(view)
     }
 
     /// One toggle that shows the icon of the mode it switches to, as its tooltip says.
@@ -295,6 +281,16 @@ impl Calc {
     }
 }
 
+/// `fg` laid over `bg` as one opaque colour. An icon is tinted with its colour's red, green and blue only, so a
+/// translucent text colour has to be blended into the key's own fill to look the way text does.
+fn over(fg: Color, bg: Color) -> Color {
+    Color::from_rgb(
+        fg.r * fg.a + bg.r * (1. - fg.a),
+        fg.g * fg.a + bg.g * (1. - fg.a),
+        fg.b * fg.a + bg.b * (1. - fg.a),
+    )
+}
+
 /// A filled box with a one-pixel border and rounded corners.
 fn boxed(fill: Color, edge: Color, radius: f32) -> container::Style {
     container::Style {
@@ -350,5 +346,18 @@ fn weight(weight: Weight) -> Font {
     Font {
         weight,
         ..system_font()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_translucent_colour_blends_into_the_fill() {
+        let white_half = Color::from_rgba(1., 1., 1., 0.5);
+        let black = Color::from_rgb(0., 0., 0.);
+        assert_eq!(over(white_half, black), Color::from_rgb(0.5, 0.5, 0.5));
+        assert_eq!(over(Color::from_rgb(1., 0., 0.), black), Color::from_rgb(1., 0., 0.));
     }
 }
