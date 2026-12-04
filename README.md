@@ -6,7 +6,7 @@ A desktop calculator for Linux, written in Rust with [Iced](https://iced.rs). It
 the calculator that shipped with Windows XP, Standard and Scientific, in a modern interface themed with Michi
 Carbonfox by default.
 
-It is made for [Michi Linux](https://github.com/michi-linux). Linux is the target; Windows and macOS may follow, and
+It is made for [Michi Linux](https://github.com/michilinux). Linux is the target; Windows and macOS may follow, and
 nothing in the calculation engine depends on the platform.
 
 <p align="center">
@@ -26,7 +26,7 @@ nothing in the calculation engine depends on the platform.
   - Statistics: `Sta`, `Dat`, `Ave`, `Sum` and `s`, with the Inv forms.
 - One icon button switches between Standard and Scientific; there is no menu bar.
 - Copy and paste with `Ctrl+C` and `Ctrl+V`, and the whole calculator from the keyboard.
-- Themes in TOML files, in the same format as [sysnyan](https://github.com/michi-linux/sysnyan).
+- Themes in TOML files, in the same format as [sysnyan](https://github.com/michilinux/sysnyan).
 
 Numbers are `f64`, shown with 15 significant digits, so `0.1 + 0.2` reads `0.3`. There is no arbitrary-precision
 arithmetic, which XP had.
