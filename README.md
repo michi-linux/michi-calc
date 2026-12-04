@@ -31,17 +31,44 @@ nothing in the calculation engine depends on the platform.
 Numbers are `f64`, shown with 15 significant digits, so `0.1 + 0.2` reads `0.3`. There is no arbitrary-precision
 arithmetic, which XP had.
 
+## Install
+
+Each [release](https://github.com/michilinux/michi-calc/releases) has these files, with `X.Y.Z` the version:
+
+| File | For |
+| --- | --- |
+| `michi-calc_X.Y.Z-1_amd64.deb` | Debian and Ubuntu: `sudo apt install ./michi-calc_X.Y.Z-1_amd64.deb` |
+| `michi-calc-X.Y.Z-1.x86_64.rpm` | Fedora: `sudo dnf install ./michi-calc-X.Y.Z-1.x86_64.rpm` |
+| `michi-calc-X.Y.Z-x86_64.AppImage` | anywhere: make it executable and run it |
+| `michi-calc-X.Y.Z-x86_64.tar.gz` | the install tree, to unpack into `/usr` or `/usr/local` |
+
+`SHA256SUMS` lists the checksum of each file. The packages are not signed. The window system libraries and
+fontconfig come from the system; the AppImage does not bundle them. An AppImage needs `libfuse2` to run; without it,
+start it with `--appimage-extract-and-run`.
+
 ## Build and run
 
 You need Rust 1.88 or newer (edition 2024 with let-chains), [`just`](https://github.com/casey/just), and a Wayland
 or X11 session. It draws on the CPU (Iced's `tiny-skia` renderer), so it needs no GPU libraries.
 
 ```sh
-just run        # build in release mode and start it
-just dev        # debug build
-just test       # run the tests
-just install    # install under ~/.local: binary, desktop entry and icon
+just run              # build in release mode and start it
+just dev              # debug build
+just test             # run the tests
+just check            # formatting, clippy with warnings as errors, and the tests
+just install          # install under ~/.local: binary, desktop entry and icon
+just release X.Y.Z    # check, bump the version, tag it and push; GitHub builds and publishes the release
 ```
+
+## Window
+
+The window has no system title bar. Its top row is its own: the mode button, an empty area that drags the window,
+and a close button.
+
+Each mode has its own window size and minimum, and the window asks for the one that fits when you switch modes. The
+compositor has the last word. A tiling layout sizes windows itself, and some compositors mark floating windows as
+tiled too (Umbriel does), so the window can keep its size when you switch modes and the Scientific keys look
+cramped; resize it by hand. Other compositors have not been tested.
 
 ## Keyboard
 
@@ -114,7 +141,9 @@ The built-in theme is in [`src/themes/michi-carbonfox.toml`](src/themes/michi-ca
 
 ## Status
 
-Early. The calculation engine has unit tests; the interface is checked by running it.
+Early. The calculation engine, the keyboard map, the themes and the settings have unit tests; the interface is
+checked by running it, on Umbriel. Other compositors and desktops are untested, and the `.deb` has not been
+installed on Debian or Ubuntu.
 
 ## License
 
