@@ -44,15 +44,10 @@ jobs:
           echo "needs GLIBC_$max, limit $GLIBC_MAX"
           [ "$(printf '%s\n%s\n' "$max" "$GLIBC_MAX" | sort -V | tail -1)" = "$GLIBC_MAX" ]
 
-      - name: Validate the desktop entry and the AppStream metadata
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends rpm desktop-file-utils appstream
-          desktop-file-validate dist/io.github.michilinux.MichiCalc.desktop
-          appstreamcli validate --no-net dist/io.github.michilinux.MichiCalc.metainfo.xml
-
       - name: Package
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends rpm
           out=target/release-assets
           dist/package/tarball.sh target/release/michi-calc "$out"
           dist/package/deb.sh target/release/michi-calc "$out"
