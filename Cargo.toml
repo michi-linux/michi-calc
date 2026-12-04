@@ -5,11 +5,6 @@ edition = "2024"
 license = "MIT"
 
 [dependencies]
-gpui = { package = "gpui-pre", version = "=0.3.7" }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.7", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "svg", "wayland", "x11", "thread-pool"] }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
-
-# gpui is too slow to use unoptimised.
-[profile.dev.package."*"]
-opt-level = 2

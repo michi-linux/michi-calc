@@ -2,7 +2,7 @@
 
 # michi-calc
 
-A desktop calculator for Linux, written in Rust with [GPUI](https://www.gpui.rs). Its functions and key layout follow
+A desktop calculator for Linux, written in Rust with [Iced](https://iced.rs). Its functions and key layout follow
 the calculator that shipped with Windows XP, Standard and Scientific, in a modern interface themed with Michi
 Carbonfox by default.
 
@@ -34,7 +34,7 @@ arithmetic, which XP had.
 ## Build and run
 
 You need Rust 1.88 or newer (edition 2024 with let-chains), [`just`](https://github.com/casey/just), and a Wayland
-or X11 session with the graphics libraries GPUI needs.
+or X11 session. It draws on the CPU (Iced's `tiny-skia` renderer), so it needs no GPU libraries.
 
 ```sh
 just run        # build in release mode and start it

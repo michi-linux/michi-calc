@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use gpui::{Hsla, rgba};
+use iced::Color;
 use serde::Deserialize;
 
 pub const DEFAULT: &str = "Michi Carbonfox";
@@ -26,7 +26,7 @@ pub enum Mode {
 pub struct Palette {
     pub name: String,
     pub mode: Mode,
-    colors: BTreeMap<String, Hsla>,
+    colors: BTreeMap<String, Color>,
 }
 
 #[derive(Deserialize)]
@@ -38,23 +38,24 @@ struct Raw {
 }
 
 /// `#RRGGBB` or `#RRGGBBAA`.
-fn colour(text: &str) -> Option<Hsla> {
+fn colour(text: &str) -> Option<Color> {
     let hex = text.strip_prefix('#')?;
     let value = u32::from_str_radix(hex, 16).ok()?;
+    let [a, b, c, d] = value.to_be_bytes();
     match hex.len() {
-        6 => Some(rgba(value << 8 | 0xFF).into()),
-        8 => Some(rgba(value).into()),
+        6 => Some(Color::from_rgb8(b, c, d)),
+        8 => Some(Color::from_rgba8(a, b, c, f32::from(d) / 255.0)),
         _ => None,
     }
 }
 
 impl Palette {
-    pub fn color(&self, token: &str) -> Hsla {
+    pub fn color(&self, token: &str) -> Color {
         debug_assert!(self.colors.contains_key(token), "unknown theme token {token}");
         self.colors
             .get(token)
             .copied()
-            .unwrap_or_else(|| rgba(0xFF00FFFF).into())
+            .unwrap_or(Color::from_rgb8(0xFF, 0x00, 0xFF))
     }
 }
 
@@ -134,8 +135,9 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn hsla(rgba_hex: u32) -> Hsla {
-        Hsla::from(rgba(rgba_hex))
+    fn hsla(rgba_hex: u32) -> Color {
+        let [r, g, b, a] = rgba_hex.to_be_bytes();
+        Color::from_rgba8(r, g, b, f32::from(a) / 255.0)
     }
 
     /// A fresh directory holding the given theme files, removed on drop.

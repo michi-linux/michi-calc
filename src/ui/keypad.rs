@@ -1,11 +1,11 @@
 //! The keys: what each one is called, what it presses and how it looks.
 
-use gpui::{
-    AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, div, px, svg,
-};
+use iced::font::Weight;
+use iced::widget::{button, column, container, row, text};
+use iced::{Element, Length, Pixels};
 
-use super::{Calc, assets};
+use super::assets::{self, Icon};
+use super::{Calc, Message, boxed, weight};
 use crate::engine::{Func, Key, Mode, View};
 
 /// How a key is drawn.
@@ -65,97 +65,92 @@ const STANDARD: [Row; 4] = [
 ];
 
 impl Calc {
-    pub(super) fn keypad(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn keypad(&self, view: &View) -> Element<'static, Message> {
         match view.mode {
-            Mode::Standard => self.standard(view, cx),
-            Mode::Scientific => self.scientific(view, cx),
+            Mode::Standard => self.standard(view),
+            Mode::Scientific => self.scientific(view),
         }
     }
 
     /// XP's Standard layout: the memory keys in a column on the left under the memory indicator, and beside them
     /// Backspace, CE and C over the five-column grid of digits and operators.
-    fn standard(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
+    fn standard(&self, view: &View) -> Element<'static, Message> {
         let p = &self.palette;
-        let side = |cell: AnyElement| div().flex().w(px(64.)).child(cell);
-        let indicator = div()
-            .flex_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(8.))
-            .border_1()
-            .border_color(p.color("hairline"))
-            .bg(p.color("panel"))
-            .text_size(px(22.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(p.color("accent"))
-            .child(if view.memory { "M" } else { "" })
-            .into_any_element();
-        let line = || div().flex().flex_row().gap(px(6.)).flex_1();
-        let mut pad = div().flex().flex_col().gap(px(6.)).flex_1();
-        pad = pad.child(line().child(side(indicator)).child(self.key_row(CLEAR, cx).flex_1()));
-        for (&(label, key, kind), row) in MEMORY.iter().zip(STANDARD) {
-            pad = pad.child(
-                line()
-                    .child(side(self.key(label, key, kind, cx)))
-                    .child(self.key_row(row, cx).flex_1()),
-            );
+        let (panel, edge, accent) = (p.color("panel"), p.color("hairline"), p.color("accent"));
+        let indicator = container(
+            text(if view.memory { "M" } else { "" })
+                .size(22)
+                .font(weight(Weight::Semibold)),
+        )
+        .center(Length::Fill)
+        .style(move |_| container::Style {
+            text_color: Some(accent),
+            ..boxed(panel, edge, 8.)
+        });
+        let line = |side: Element<'static, Message>, keys: Element<'static, Message>| {
+            row![container(side).width(64.), keys].spacing(6).height(Length::Fill)
+        };
+        let mut pad = column![line(indicator.into(), self.key_row(CLEAR).width(Length::Fill).into())]
+            .spacing(6)
+            .height(Length::Fill);
+        for (&(label, key, kind), keys) in MEMORY.iter().zip(STANDARD) {
+            pad = pad.push(line(
+                self.key(label, key, kind),
+                self.key_row(keys).width(Length::Fill).into(),
+            ));
         }
-        pad.into_any_element()
+        pad.into()
     }
 
     /// The keys side by side, sharing the width; the caller sets the height.
-    pub(super) fn key_row(&self, row: &[Def], cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .flex_row()
-            .gap(px(6.))
-            .children(row.iter().map(|&(label, key, kind)| self.key(label, key, kind, cx)))
+    pub(super) fn key_row(&self, keys: &[Def]) -> iced::widget::Row<'static, Message> {
+        row(keys.iter().map(|&(label, key, kind)| self.key(label, key, kind)))
+            .spacing(6)
+            .height(Length::Fill)
     }
 
-    fn key(&self, label: &'static str, key: Key, kind: Kind, cx: &mut Context<Self>) -> AnyElement {
+    fn key(&self, label: &'static str, key: Key, kind: Kind) -> Element<'static, Message> {
         let p = &self.palette;
         let enabled = self.calc.enabled(key);
-        let (fill, text) = match kind {
+        let (fill, ink) = match kind {
             Primary => (p.color("accent"), p.color("on_accent")),
             Operator => (p.color("card"), p.color("accent")),
             Function | Memory | Clear => (p.color("panel"), p.color("text_secondary")),
             Number => (p.color("card"), p.color("text")),
         };
+        let (panel, hover, pressed, dim) = (
+            p.color("panel"),
+            p.color("card_hover"),
+            p.color("hairline"),
+            p.color("text_tertiary"),
+        );
         // Backspace and 1/x are icons; every other key is its label.
         let scientific = self.calc.view().mode == Mode::Scientific;
-        let icon = match key {
-            Back => Some((assets::BACKSPACE, if scientific { 28. } else { 34. })),
-            Fn(Func::Recip) => Some((assets::INVERSE, 28.)),
-            _ => None,
+        let shown = if enabled { ink } else { dim };
+        let glyph: Element<'static, Message> = match key {
+            Back => assets::icon(Icon::Backspace, if scientific { 28. } else { 34. }, shown),
+            Fn(Func::Recip) => assets::icon(Icon::Inverse, 28., shown),
+            _ => text(label).size(Pixels(if kind == Memory { 13. } else { 18. })).into(),
         };
-        // An svg takes its own colour, not its parent's, so the disabled dimming is applied here.
-        let ink = if enabled { text } else { p.color("text_tertiary") };
-        let glyph = match icon {
-            Some((path, size)) => svg().path(path).size(px(size)).text_color(ink).into_any_element(),
-            None => label.into_any_element(),
-        };
-        let base = div()
-            .id(SharedString::from(format!("key-{key:?}")))
-            .flex_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(8.))
-            .text_size(px(if kind == Memory { 13. } else { 18. }))
-            .bg(fill)
-            .text_color(text)
-            .child(glyph);
-        if !enabled {
-            return base
-                .bg(p.color("panel"))
-                .text_color(p.color("text_tertiary"))
-                .into_any_element();
-        }
-        base.cursor_pointer()
-            .hover(|s| s.bg(p.color("card_hover")))
-            .active(|s| s.bg(p.color("hairline")))
-            .on_click(cx.listener(move |this, _, window, cx| this.press(key, window, cx)))
-            .into_any_element()
+        button(container(glyph).center(Length::Fill))
+            .padding(0)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .on_press_maybe(enabled.then_some(Message::Press(key)))
+            .style(move |_, status| {
+                let (background, text_color) = match status {
+                    button::Status::Active => (fill, ink),
+                    button::Status::Hovered => (hover, ink),
+                    button::Status::Pressed => (pressed, ink),
+                    button::Status::Disabled => (panel, dim),
+                };
+                button::Style {
+                    background: Some(background.into()),
+                    text_color,
+                    border: iced::border::rounded(8),
+                    ..button::Style::default()
+                }
+            })
+            .into()
     }
 }

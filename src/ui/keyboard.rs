@@ -1,6 +1,29 @@
 //! The physical keyboard as calculator keys.
 
+use iced::keyboard::key::Named;
+
 use crate::engine::{Angle, Base, Func, Key, Mode};
+
+/// The name `key_for` knows a key by ("enter", "f9", "7"), or `None` for a key that is not named there.
+pub fn name(key: &iced::keyboard::Key) -> Option<String> {
+    use iced::keyboard::Key::{Character, Named as Special};
+    Some(match key {
+        Special(Named::Enter) => "enter".into(),
+        Special(Named::Escape) => "escape".into(),
+        Special(Named::Delete) => "delete".into(),
+        Special(Named::Backspace) => "backspace".into(),
+        Special(Named::F2) => "f2".into(),
+        Special(Named::F3) => "f3".into(),
+        Special(Named::F4) => "f4".into(),
+        Special(Named::F5) => "f5".into(),
+        Special(Named::F6) => "f6".into(),
+        Special(Named::F7) => "f7".into(),
+        Special(Named::F8) => "f8".into(),
+        Special(Named::F9) => "f9".into(),
+        Character(c) => c.to_lowercase(),
+        _ => return None,
+    })
+}
 
 /// The calculator key for a keystroke, if it has one. `key` is the key's name ("enter", "7"), `key_char` the
 /// character it types ("+" for Shift and "="), which decides the operators, and `ctrl` whether Ctrl (Cmd on
@@ -92,6 +115,16 @@ mod tests {
 
     fn ctrl(key: &str) -> Option<Key> {
         key_for(key, None, true)
+    }
+
+    #[test]
+    fn iced_keys_get_the_names_the_map_uses() {
+        use iced::keyboard::Key as K;
+        assert_eq!(name(&K::Named(Named::Enter)).as_deref(), Some("enter"));
+        assert_eq!(name(&K::Named(Named::F9)).as_deref(), Some("f9"));
+        assert_eq!(name(&K::Character("A".into())).as_deref(), Some("a"));
+        assert_eq!(name(&K::Named(Named::Tab)), None);
+        assert_eq!(name(&K::Unidentified), None);
     }
 
     #[test]

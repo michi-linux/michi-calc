@@ -1,12 +1,10 @@
 //! Scientific mode: XP's key grid, the base and angle selectors, Inv and Hyp, and the statistics strip.
 
-use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, div, px,
-};
+use iced::widget::{Space, button, column, container, row, text};
+use iced::{Alignment, Element, Length, Pixels};
 
-use super::Calc;
 use super::keypad::{Def, Kind};
+use super::{Calc, Message, boxed};
 use crate::engine::number;
 use crate::engine::{Angle, Base, Func, Key, View};
 
@@ -106,7 +104,7 @@ const ANGLES: [(&str, Angle); 3] = [
 ];
 
 impl Calc {
-    pub(super) fn scientific(&self, view: &View, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn scientific(&self, view: &View) -> Element<'static, Message> {
         let bases: Vec<_> = BASES
             .iter()
             .map(|&(label, b)| (label, SetBase(b), view.base == b))
@@ -116,126 +114,108 @@ impl Calc {
             .map(|&(label, a)| (label, SetAngle(a), view.angle == a))
             .collect();
         let clear = [("⌫", Back, Clear), ("CE", Ce, Clear), ("C", C, Clear)];
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .flex_1()
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .gap(px(12.))
-                    .child(div().flex_1().child(self.segmented(&bases, cx)))
-                    .child(div().flex_1().child(self.segmented(&angles, cx))),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(16.))
-                    .child(self.check("Inv", Inv, view.inv, cx))
-                    .child(self.check("Hyp", Hyp, view.hyp, cx))
-                    .child(div().flex_1())
-                    .child(self.key_row(&clear, cx).h(px(36.)).w(px(230.))),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .flex_1()
-                    .children(GRID.iter().map(|row| {
-                        div().flex().flex_row().flex_1().gap(px(16.)).children(
-                            row.iter()
-                                .map(|group| self.key_row(group, cx).w(px(0.)).flex_grow(group.len() as f32)),
-                        )
-                    })),
-            )
-            .into_any_element()
+        let grid = column(GRID.iter().map(|keys| {
+            row(keys.iter().map(|group| {
+                self.key_row(group)
+                    .width(Length::FillPortion(group.len() as u16))
+                    .into()
+            }))
+            .spacing(16)
+            .height(Length::Fill)
+            .into()
+        }))
+        .spacing(6)
+        .height(Length::Fill);
+        column![
+            row![self.segmented(&bases), self.segmented(&angles)].spacing(12),
+            row![
+                self.check("Inv", Inv, view.inv),
+                self.check("Hyp", Hyp, view.hyp),
+                Space::new().width(Length::Fill),
+                self.key_row(&clear).height(36.).width(230.),
+            ]
+            .spacing(16)
+            .align_y(Alignment::Center),
+            grid,
+        ]
+        .spacing(8)
+        .height(Length::Fill)
+        .into()
     }
 
     /// A row of mutually exclusive choices, each a key press.
-    pub(super) fn segmented(&self, items: &[(&'static str, Key, bool)], cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn segmented(&self, items: &[(&'static str, Key, bool)]) -> Element<'static, Message> {
         let p = &self.palette;
-        div()
-            .flex()
-            .flex_row()
-            .gap(px(4.))
-            .p(px(4.))
-            .rounded(px(10.))
-            .bg(p.color("panel"))
-            .border_1()
-            .border_color(p.color("hairline"))
-            .children(items.iter().map(|&(label, key, on)| {
-                let enabled = self.calc.enabled(key);
-                let segment = div()
-                    .id(SharedString::from(format!("seg-{key:?}")))
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .py(px(5.))
-                    .rounded(px(7.))
-                    .text_size(px(13.))
-                    .child(label);
-                if on {
-                    segment
-                        .bg(p.color("accent"))
-                        .text_color(p.color("on_accent"))
-                        .into_any_element()
-                } else if !enabled {
-                    segment.text_color(p.color("text_tertiary")).into_any_element()
-                } else {
-                    segment
-                        .cursor_pointer()
-                        .text_color(p.color("text_secondary"))
-                        .hover(|s| s.bg(p.color("card_hover")))
-                        .on_click(cx.listener(move |this, _, window, cx| this.press(key, window, cx)))
-                        .into_any_element()
-                }
-            }))
-            .into_any_element()
+        let (panel, edge) = (p.color("panel"), p.color("hairline"));
+        let (accent, on_accent, soft, hover, dim) = (
+            p.color("accent"),
+            p.color("on_accent"),
+            p.color("text_secondary"),
+            p.color("card_hover"),
+            p.color("text_tertiary"),
+        );
+        let segments = items.iter().map(|&(label, key, on)| {
+            let enabled = self.calc.enabled(key);
+            button(container(text(label).size(13)).center_x(Length::Fill))
+                .padding([5, 0])
+                .width(Length::Fill)
+                .on_press_maybe((enabled && !on).then_some(Message::Press(key)))
+                .style(move |_, status| {
+                    let (background, text_color) = match (on, status) {
+                        (true, _) => (Some(accent), on_accent),
+                        (false, button::Status::Hovered | button::Status::Pressed) => (Some(hover), soft),
+                        (false, button::Status::Disabled) => (None, dim),
+                        (false, button::Status::Active) => (None, soft),
+                    };
+                    button::Style {
+                        background: background.map(Into::into),
+                        text_color,
+                        border: iced::border::rounded(7),
+                        ..button::Style::default()
+                    }
+                })
+                .into()
+        });
+        container(row(segments).spacing(4))
+            .padding(4)
+            .width(Length::Fill)
+            .style(move |_| boxed(panel, edge, 10.))
+            .into()
     }
 
     /// A labelled box that is ticked while `on`.
-    fn check(&self, label: &'static str, key: Key, on: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn check(&self, label: &'static str, key: Key, on: bool) -> Element<'static, Message> {
         let p = &self.palette;
         let enabled = self.calc.enabled(key);
-        let tick = div()
-            .size(px(18.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(5.))
-            .border_1()
-            .border_color(if on { p.color("accent") } else { p.color("hairline") })
-            .bg(if on { p.color("accent") } else { p.color("panel") })
-            .text_size(px(12.))
-            .text_color(p.color("on_accent"))
-            .child(if on { "✓" } else { "" });
-        let row = div()
-            .id(SharedString::from(format!("check-{key:?}")))
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(8.))
-            .text_size(px(14.))
-            .child(tick)
-            .child(label);
-        if enabled {
-            row.cursor_pointer()
-                .text_color(p.color("text"))
-                .on_click(cx.listener(move |this, _, window, cx| this.press(key, window, cx)))
-                .into_any_element()
-        } else {
-            row.text_color(p.color("text_tertiary")).into_any_element()
-        }
+        let (accent, panel, edge, on_accent) = (
+            p.color("accent"),
+            p.color("panel"),
+            p.color("hairline"),
+            p.color("on_accent"),
+        );
+        let (ink, dim) = (p.color("text"), p.color("text_tertiary"));
+        let tick = container(text(if on { "✓" } else { "" }).size(12))
+            .center(18.)
+            .style(move |_| container::Style {
+                text_color: Some(on_accent),
+                ..boxed(if on { accent } else { panel }, if on { accent } else { edge }, 5.)
+            });
+        button(
+            row![tick, text(label).size(Pixels(14.))]
+                .spacing(8)
+                .align_y(Alignment::Center),
+        )
+        .padding(0)
+        .on_press_maybe(enabled.then_some(Message::Press(key)))
+        .style(move |_, status| button::Style {
+            text_color: if status == button::Status::Disabled { dim } else { ink },
+            ..button::Style::default()
+        })
+        .into()
     }
 
     /// The data set while a statistics session is open, with a way to close it.
-    pub(super) fn stats_bar(&self, view: &View, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn stats_bar(&self, view: &View) -> Option<Element<'static, Message>> {
         if !view.sta {
             return None;
         }
@@ -246,47 +226,38 @@ impl Calc {
             .map(|&x| number::format(x, false, false))
             .collect::<Vec<_>>()
             .join(",  ");
+        let (panel, edge, accent, soft, ink, hover) = (
+            p.color("panel"),
+            p.color("hairline"),
+            p.color("accent"),
+            p.color("text_secondary"),
+            p.color("text"),
+            p.color("card_hover"),
+        );
+        let close = button(text("Close").size(13))
+            .padding([3, 8])
+            .on_press(Message::EndStats)
+            .style(move |_, status| button::Style {
+                background: (status != button::Status::Active).then(|| hover.into()),
+                text_color: ink,
+                border: iced::border::rounded(6),
+                ..button::Style::default()
+            });
         Some(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(10.))
-                .px(px(12.))
-                .py(px(6.))
-                .rounded(px(10.))
-                .bg(p.color("panel"))
-                .border_1()
-                .border_color(p.color("hairline"))
-                .text_size(px(13.))
-                .child(
-                    div()
-                        .text_color(p.color("accent"))
-                        .child(format!("Data ({})", data.len())),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .overflow_hidden()
-                        .text_color(p.color("text_secondary"))
-                        .child(values),
-                )
-                .child(
-                    div()
-                        .id("end-stats")
-                        .cursor_pointer()
-                        .px(px(8.))
-                        .py(px(3.))
-                        .rounded(px(6.))
-                        .text_color(p.color("text"))
-                        .hover(|s| s.bg(p.color("card_hover")))
-                        .child("Close")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.calc.end_stats();
-                            cx.notify();
-                        })),
-                )
-                .into_any_element(),
+            container(
+                row![
+                    text(format!("Data ({})", data.len())).size(13).color(accent),
+                    container(text(values).size(13).color(soft))
+                        .width(Length::Fill)
+                        .clip(true),
+                    close,
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .padding([6, 12])
+            .style(move |_| boxed(panel, edge, 10.))
+            .into(),
         )
     }
 }

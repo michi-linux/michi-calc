@@ -13,4 +13,7 @@
 - **Settings:** `~/.config/michi-calc/config.toml` sets the theme, the starting mode, digit grouping and the angle
   unit. A bad file gives the defaults and a warning in the window.
 - **Keyboard and clipboard:** every key works from the keyboard, and `Ctrl+C` / `Ctrl+V` copy and paste the display.
+- **Toolkit:** Iced with its software renderer, which takes about a fifth of the memory of the first version
+  (24 MB resident against 100 MB) because it loads no GPU drivers. The window draws its own close button and drag
+  area.
 - **Packaging:** an icon, a desktop entry and `just install`.
