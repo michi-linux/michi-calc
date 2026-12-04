@@ -10,13 +10,15 @@ use super::Message;
 #[derive(Clone, Copy)]
 pub enum Icon {
     Backspace,
+    Close,
     Inverse,
     ModeScientific,
     ModeStandard,
 }
 
-const ALL: [(Icon, &[u8]); 4] = [
+const ALL: [(Icon, &[u8]); 5] = [
     (Icon::Backspace, include_bytes!("../../assets/icons/backspace.svg")),
+    (Icon::Close, include_bytes!("../../assets/icons/close.svg")),
     (Icon::Inverse, include_bytes!("../../assets/icons/inverse.svg")),
     (
         Icon::ModeScientific,

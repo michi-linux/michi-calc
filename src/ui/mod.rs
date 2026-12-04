@@ -9,7 +9,7 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 use iced::font::Weight;
-use iced::widget::{button, column, container, row, text, tooltip};
+use iced::widget::{Space, button, column, container, mouse_area, row, text, tooltip};
 use iced::{
     Alignment, Border, Color, Element, Font, Length, Size, Subscription, Task, Theme, clipboard, keyboard as kb, window,
 };
@@ -40,6 +40,8 @@ pub enum Message {
     Pasted(Option<String>),
     DismissWarning,
     EndStats,
+    Drag,
+    Close,
 }
 
 impl Calc {
@@ -110,6 +112,8 @@ impl Calc {
                 self.calc.end_stats();
                 Task::none()
             }
+            Message::Drag => window::oldest().and_then(window::drag),
+            Message::Close => window::oldest().and_then(window::close),
         }
     }
 
@@ -197,9 +201,28 @@ impl Calc {
         )
     }
 
-    /// The top row: the mode toggle. The title bar and its close button belong to the compositor.
+    /// The title bar the window draws for itself: the mode toggle, a drag area that moves the window, and a close
+    /// button.
     fn top_bar(&self, view: &View) -> Element<'static, Message> {
-        self.mode_toggle(view)
+        let p = &self.palette;
+        let hover = p.color("card_hover");
+        let ink = over(p.color("text_secondary"), p.color("window"));
+        let close = button(container(assets::icon(Icon::Close, 20., ink)).center(32.))
+            .padding(0)
+            .on_press(Message::Close)
+            .style(move |_, status| button::Style {
+                background: (status != button::Status::Active).then(|| hover.into()),
+                border: iced::border::rounded(10),
+                ..button::Style::default()
+            });
+        row![
+            self.mode_toggle(view),
+            mouse_area(Space::new().width(Length::Fill).height(32.)).on_press(Message::Drag),
+            close,
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .into()
     }
 
     /// One toggle that shows the icon of the mode it switches to, as its tooltip says.

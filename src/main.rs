@@ -28,8 +28,8 @@ fn main() -> iced::Result {
         size,
         min_size: Some(ui::min_size()),
         position: window::Position::Centered,
-        // Ask the compositor for the title bar; where it declines, winit draws one of its own.
-        decorations: true,
+        // No compositor decorations: the window draws its own bar, which also drags it.
+        decorations: false,
         platform_specific: window::settings::PlatformSpecific {
             application_id: "michi-calc".into(),
             ..Default::default()
